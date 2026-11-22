@@ -18,8 +18,8 @@ export struct SummaryHeader {
 
   build() {
     Column({ space: 16 }) {
-      Text('订阅支出').fontSize(14).fontColor('#6B7280').maxLines(1)
-      Text(`¥${this.amount().toFixed(2)}`).fontSize(32).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1)
+      Text('订阅支出').fontSize(14).fontColor($r('app.color.text_secondary')).maxLines(1)
+      Text(`¥${this.amount().toFixed(2)}`).fontSize(32).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 8 }) {
         Button('周').fontColor(this.period === 'WEEK' ? '#FFFFFF' : '#374151').backgroundColor(this.period === 'WEEK' ? '#0F766E' : '#F3F4F6').onClick(() => this.onPeriodChange('WEEK'))
         Button('月').fontColor(this.period === 'MONTH' ? '#FFFFFF' : '#374151').backgroundColor(this.period === 'MONTH' ? '#0F766E' : '#F3F4F6').onClick(() => this.onPeriodChange('MONTH'))
