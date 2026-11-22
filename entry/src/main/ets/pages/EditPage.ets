@@ -1,0 +1,142 @@
+import router from '@ohos.router';
+import { common } from '@kit.AbilityKit';
+import { SubscriptionDao, SubscriptionItem, CycleUnit } from '../data/dao/SubscriptionDao';
+import { LocalDateLite } from '../utils/LocalDateLite';
+
+@Entry
+@ComponentV2
+struct EditPage {
+  @Local name: string = '';
+  @Local amountText: string = '';
+  @Local currency: string = 'CNY';
+  @Local cycleCountText: string = '1';
+  @Local cycleUnit: CycleUnit = 'MONTH';
+  @Local category: string = '影音';
+  @Local payMethod: string = '信用卡';
+  @Local autoRenew: boolean = true;
+  @Local remindEnabled: boolean = true;
+  @Local remindDaysText: string = '3';
+  @Local note: string = '';
+  @Local loaded: boolean = false;
+  private item: SubscriptionItem = new SubscriptionItem();
+  private editId: number = 0;
+
+  aboutToAppear(): void {
+    const params = router.getParams() as Record<string, number>;
+    this.editId = params['id'] ?? 0;
+    if (this.editId > 0) this.loadItem();
+    else this.loaded = true;
+  }
+
+  private async loadItem(): Promise<void> {
+    const found = await SubscriptionDao.get(this.context(), this.editId);
+    if (found !== null) {
+      this.item = found;
+      this.name = found.name; this.amountText = `${found.amount}`; this.currency = found.currency;
+      this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
+      this.category = found.category; this.payMethod = found.payMethod;
+      this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;
+      this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note;
+    }
+    this.loaded = true;
+  }
+
+  private context(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  private selectedChip(label: string, selected: boolean, action: () => void): void {
+    Text(label).fontSize(13).fontColor(selected ? '#FFFFFF' : '#374151')
+      .backgroundColor(selected ? '#0F766E' : '#F3F4F6').borderRadius(18)
+      .padding({ left: 13, right: 13, top: 8, bottom: 8 }).maxLines(1).onClick(action);
+  }
+
+  private sectionTitle(title: string): void {
+    Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#374151').maxLines(1).margin({ top: 12, bottom: 6 });
+  }
+
+  private async save(): Promise<void> {
+    if (this.name.trim().length === 0) return;
+    const today = LocalDateLite.today();
+    const count = Math.max(1, Number(this.cycleCountText) || 1);
+    this.item.name = this.name.trim(); this.item.amount = Math.max(0, Number(this.amountText) || 0);
+    this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
+    this.item.anchorDay = today.day;
+    const next = this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : this.shiftDate(today, count, this.cycleUnit);
+    this.item.nextBillingDay = next.toEpochDay();
+    this.item.category = this.category; this.item.payMethod = this.payMethod;
+    this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
+    this.item.remindDaysBefore = Math.max(0, Number(this.remindDaysText) || 0);
+    this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
+    if (this.editId > 0) await SubscriptionDao.update(this.context(), this.item);
+    else await SubscriptionDao.insert(this.context(), this.item);
+    router.back();
+  }
+
+  private shiftDate(date: LocalDateLite, count: number, unit: CycleUnit): LocalDateLite {
+    if (unit === 'DAY') return date.plusDays(count);
+    if (unit === 'WEEK') return date.plusDays(count * 7);
+    if (unit === 'MONTH') return date.plusMonthsWithAnchor(count, date.day);
+    return new LocalDateLite(date.year + count, date.month, Math.min(date.day, LocalDateLite.daysInMonth(date.year + count, date.month)));
+  }
+
+  build() {
+    Column({ space: 10 }) {
+      Row() {
+        Text('取消').fontSize(15).fontColor('#0F766E').maxLines(1).onClick(() => router.back())
+        Text(this.editId > 0 ? '编辑订阅' : '新增订阅').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1).layoutWeight(1).textAlign(TextAlign.Center)
+        Text('保存').fontSize(15).fontWeight(FontWeight.Bold).fontColor('#0F766E').maxLines(1).onClick(() => this.save())
+      }.width('100%').padding({ top: 12, bottom: 10 })
+      if (!this.loaded) {
+        Text('正在读取订阅…').fontColor('#6B7280').maxLines(1)
+      } else {
+        Scroll() {
+          Column({ space: 8 }) {
+            this.sectionTitle('名称')
+            TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor('#111827').backgroundColor('#FFFFFF').onChange((value: string) => { this.name = value; })
+            this.sectionTitle('金额与币种')
+            Row({ space: 8 }) {
+              TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').layoutWeight(1).onChange((value: string) => { this.amountText = value; })
+              Row({ space: 5 }) { this.selectedChip('CNY', this.currency === 'CNY', () => { this.currency = 'CNY'; }); this.selectedChip('HKD', this.currency === 'HKD', () => { this.currency = 'HKD'; }); this.selectedChip('USD', this.currency === 'USD', () => { this.currency = 'USD'; }); }
+            }
+            this.sectionTitle('周期')
+            Row({ space: 8 }) {
+              TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').width(72).onChange((value: string) => { this.cycleCountText = value; })
+              this.selectedChip('天', this.cycleUnit === 'DAY', () => { this.cycleUnit = 'DAY'; }); this.selectedChip('周', this.cycleUnit === 'WEEK', () => { this.cycleUnit = 'WEEK'; });
+              this.selectedChip('月', this.cycleUnit === 'MONTH', () => { this.cycleUnit = 'MONTH'; }); this.selectedChip('年', this.cycleUnit === 'YEAR', () => { this.cycleUnit = 'YEAR'; });
+            }
+            this.sectionTitle('分类')
+            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+              this.selectedChip('影音', this.category === '影音', () => { this.category = '影音'; }); this.selectedChip('软件', this.category === '软件', () => { this.category = '软件'; });
+              this.selectedChip('生活', this.category === '生活', () => { this.category = '生活'; }); this.selectedChip('游戏', this.category === '游戏', () => { this.category = '游戏'; }); this.selectedChip('其他', this.category === '其他', () => { this.category = '其他'; });
+            }.width('100%')
+            this.sectionTitle('付款方式')
+            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+              this.selectedChip('信用卡', this.payMethod === '信用卡', () => { this.payMethod = '信用卡'; }); this.selectedChip('支付宝', this.payMethod === '支付宝', () => { this.payMethod = '支付宝'; });
+              this.selectedChip('微信', this.payMethod === '微信', () => { this.payMethod = '微信'; }); this.selectedChip('银行卡', this.payMethod === '银行卡', () => { this.payMethod = '银行卡'; }); this.selectedChip('其他', this.payMethod === '其他', () => { this.payMethod = '其他'; });
+            }.width('100%')
+            this.sectionTitle('下次扣款')
+            Text(this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString() : this.shiftDate(LocalDateLite.today(), Math.max(1, Number(this.cycleCountText) || 1), this.cycleUnit).toIsoString())
+              .fontSize(15).fontColor('#111827').maxLines(1).padding(14).width('100%').backgroundColor('#FFFFFF').borderRadius(10)
+            Row() {
+              Text('自动续费').fontColor('#111827').layoutWeight(1).maxLines(1)
+              Toggle({ type: ToggleType.Switch, isOn: this.autoRenew }).onChange((value: boolean) => { this.autoRenew = value; })
+            }.width('100%').padding({ top: 8, bottom: 8 })
+            Row() {
+              Text('开启扣款提醒').fontColor('#111827').layoutWeight(1).maxLines(1)
+              Toggle({ type: ToggleType.Switch, isOn: this.remindEnabled }).onChange((value: boolean) => { this.remindEnabled = value; })
+            }.width('100%').padding({ top: 8, bottom: 8 })
+            Row({ space: 8 }) {
+              Text('提前天数').fontColor('#374151').maxLines(1)
+              TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').width(72).onChange((value: string) => { this.remindDaysText = value; })
+            }
+            this.sectionTitle('备注')
+            TextArea({ text: this.note, placeholder: '可选' }).fontColor('#111827').backgroundColor('#FFFFFF').height(90).onChange((value: string) => { this.note = value; })
+          }
+          .width('100%').padding({ left: 16, right: 16, bottom: 24 })
+        }.layoutWeight(1)
+      }
+    }
+    .width('100%').height('100%').padding({ left: 16, right: 16 }).backgroundColor('#F3F4F6')
+  }
+}

@@ -1,131 +1,67 @@
+import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
-import { LocalDateLite } from '../utils/LocalDateLite';
+import { SummaryPeriod } from '../data/SettingsManager';
+import { SummaryHeader } from '../components/SummaryHeader';
+import { SubscriptionCard } from '../components/SubscriptionCard';
 
 @Entry
 @ComponentV2
 struct Index {
   private store: AppStore = AppStore.getInstance();
+  @Local period: SummaryPeriod = 'MONTH';
 
   aboutToAppear(): void {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.store.init(context);
   }
 
-  private async addMockSubscription(): Promise<void> {
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const today = LocalDateLite.today();
-    const nextBilling = today.plusMonthsWithAnchor(1, today.day);
-
-    const item = new SubscriptionItem();
-    item.name = `iCloud+ 200GB #${this.store.subs.length + 1}`;
-    item.amount = 21.0;
-    item.currency = 'CNY';
-    item.cycleCount = 1;
-    item.cycleUnit = 'MONTH';
-    item.anchorDay = today.day;
-    item.nextBillingDay = nextBilling.toEpochDay();
-    item.createdAt = Date.now();
-    item.active = true;
-    item.kind = 'SUBSCRIPTION';
-
-    await SubscriptionDao.insert(context, item);
+  private context(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
 
-  private async deleteSubscription(id: number): Promise<void> {
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    await SubscriptionDao.deleteById(context, id);
+  private openEdit(id: number): void {
+    router.pushUrl({ url: 'pages/EditPage', params: { id: id } });
+  }
+
+  private async deleteItem(id: number): Promise<void> {
+    await SubscriptionDao.deleteById(this.context(), id);
   }
 
   build() {
-    Column({ space: 12 }) {
+    Column({ space: 16 }) {
       Row() {
-        Column({ space: 4 }) {
-          Text('Subnook 架构验证版')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#111827')
-          Text(`预估月支出：¥${this.store.simpleMonthlyEstimate.toFixed(2)}（活跃 ${this.store.activeSubs.length} 项）`)
-            .fontSize(14)
-            .fontColor('#666666')
-        }
-        .alignItems(HorizontalAlign.Start)
-
-        Blank()
-
-        Button('+ 测试订阅')
-          .height(36)
-          .onClick(() => {
-            this.addMockSubscription();
-          })
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 16 })
-
+        Text('Subnook').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1).layoutWeight(1)
+        Button('+ 添加').fontColor('#FFFFFF').backgroundColor('#0F766E').onClick(() => this.openEdit(0))
+      }.width('100%')
+      SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period,
+        onPeriodChange: (period: SummaryPeriod) => { this.period = period; } })
       if (!this.store.loaded) {
-        Text('加载数据库中...')
-          .margin({ top: 40 })
-          .fontColor('#999999')
-      } else if (this.store.activeSubs.length === 0) {
-        Text('暂无订阅，点击右上角添加测试数据')
-          .margin({ top: 40 })
-          .fontColor('#999999')
+        Text('正在加载订阅…').fontColor('#6B7280').maxLines(1)
+      } else if (this.store.activeSubs.length === 0 && this.store.activeInstallments.length === 0) {
+        Column({ space: 12 }) {
+          Text('还没有订阅').fontSize(18).fontWeight(FontWeight.Medium).fontColor('#374151').maxLines(1)
+          Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(14).fontColor('#6B7280').maxLines(1)
+          Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#0F766E').onClick(() => this.openEdit(0))
+        }.width('100%').padding(28).backgroundColor('#FFFFFF').borderRadius(18)
       } else {
         List({ space: 10 }) {
-          ForEach(
-            this.store.activeSubs,
-            (item: SubscriptionItem) => {
-              ListItem() {
-                Row() {
-                  Column({ space: 4 }) {
-                    Text(item.name)
-                      .fontSize(16)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor('#111827')
-                      .maxLines(1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    Text(`下次扣款：${LocalDateLite.fromEpochDay(item.nextBillingDay).toIsoString()}`)
-                      .fontSize(12)
-                      .fontColor('#888888')
-                      .maxLines(1)
-                  }
-                  .layoutWeight(1)
-                  .alignItems(HorizontalAlign.Start)
-
-                  Text(`¥${item.amount.toFixed(2)}`)
-                    .fontSize(16)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#111827')
-                    .margin({ left: 8, right: 8 })
-
-                  Button('删除')
-                    .type(ButtonType.Normal)
-                    .backgroundColor('#FEE2E2')
-                    .fontColor('#DC2626')
-                    .borderRadius(6)
-                    .height(28)
-                    .fontSize(12)
-                    .onClick(() => {
-                      this.deleteSubscription(item.id);
-                    })
-                }
-                .width('100%')
-                .padding(14)
-                .backgroundColor('#FFFFFF')
-                .borderRadius(12)
-              }
-            },
-            (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}_${item.amount}`
-          )
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .padding({ left: 16, right: 16, bottom: 16 })
+          if (this.store.activeSubs.length > 0) {
+            ListItem() { Text(`订阅中 (${this.store.activeSubs.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1) }
+            ForEach(this.store.activeSubs, (item: SubscriptionItem) => {
+              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id) }) }
+            }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
+          }
+          if (this.store.activeInstallments.length > 0) {
+            ListItem() { Text(`分期还款 (${this.store.activeInstallments.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1) }
+            ForEach(this.store.activeInstallments, (item: SubscriptionItem) => {
+              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id) }) }
+            }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
+          }
+        }.width('100%').layoutWeight(1)
       }
     }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('#F3F4F6')
+    .width('100%').height('100%').padding(18).backgroundColor('#F3F4F6')
   }
 }

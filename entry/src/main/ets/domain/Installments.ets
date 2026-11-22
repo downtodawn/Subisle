@@ -49,9 +49,11 @@ export class Installments {
       const pr = pair[0]; const interest = pair[1];
       if (index === 0 && firstOverride !== null) {
         const pay = Math.round(firstOverride * scale);
-        return { payment: pay / scale, principal: pr / scale, interest: (pay - pr) / scale };
+        const overridden: InstallmentPart = { payment: pay / scale, principal: pr / scale, interest: (pay - pr) / scale };
+        return overridden;
       }
-      return { payment: (pr + interest) / scale, principal: pr / scale, interest: interest / scale };
+      const part: InstallmentPart = { payment: (pr + interest) / scale, principal: pr / scale, interest: interest / scale };
+      return part;
     });
   }
   static partsFor(sub: SubscriptionItem): InstallmentPart[] {
@@ -73,10 +75,11 @@ export class Installments {
     return parts[Math.max(0, Math.min(parts.length - 1, Installments.termIndex(sub, date) - 1))].payment;
   }
   static schedule(sub: SubscriptionItem): InstallmentTerm[] {
-    return Installments.partsFor(sub).map((part: InstallmentPart, index: number) => ({
-      index: index + 1, date: Installments.termDate(sub, index + 1), payment: part.payment,
-      principal: part.principal, interest: part.interest
-    }));
+    return Installments.partsFor(sub).map((part: InstallmentPart, index: number) => {
+      const term: InstallmentTerm = { index: index + 1, date: Installments.termDate(sub, index + 1), payment: part.payment,
+        principal: part.principal, interest: part.interest };
+      return term;
+    });
   }
   static isPaidOff(sub: SubscriptionItem): boolean { return sub.isInstallment && sub.instPaidOffDay !== null; }
   static isFinished(sub: SubscriptionItem): boolean { return sub.isInstallment && (Installments.isPaidOff(sub) || Installments.currentTerm(sub) > sub.instTerms); }
@@ -114,7 +117,17 @@ export class Installments {
     const paid = parts.slice(0, current - 1); const left = parts.slice(current - 1);
     const principal = Installments.remainingPrincipal(sub);
     const leftTotal = left.reduce((sum: number, part: InstallmentPart) => sum + part.payment, 0);
-    const next = new SubscriptionItem(); Object.assign(next, sub);
+    const next = new SubscriptionItem();
+    next.id = sub.id; next.name = sub.name; next.iconType = sub.iconType; next.iconValue = sub.iconValue; next.color = sub.color;
+    next.amount = sub.amount; next.currency = sub.currency; next.cycleCount = sub.cycleCount; next.cycleUnit = sub.cycleUnit;
+    next.nextBillingDay = sub.nextBillingDay; next.anchorDay = sub.anchorDay; next.payMethod = sub.payMethod; next.kind = sub.kind;
+    next.autoRenew = sub.autoRenew; next.category = sub.category; next.remindEnabled = sub.remindEnabled; next.remindDaysBefore = sub.remindDaysBefore;
+    next.active = sub.active; next.note = sub.note; next.presetKey = sub.presetKey; next.remindedForDay = sub.remindedForDay;
+    next.overdueNotifiedDay = sub.overdueNotifiedDay; next.createdAt = sub.createdAt; next.sortIndex = sub.sortIndex;
+    next.instPrincipal = sub.instPrincipal; next.instTerms = sub.instTerms; next.instRate = sub.instRate; next.instMethod = sub.instMethod;
+    next.instFirstAmount = sub.instFirstAmount; next.instStartDay = sub.instStartDay; next.instTermOffset = sub.instTermOffset;
+    next.instPaidBefore = sub.instPaidBefore; next.instPrincipalBefore = sub.instPrincipalBefore; next.instPaidOffDay = sub.instPaidOffDay;
+    next.balance = sub.balance; next.payMethodNote = sub.payMethodNote; next.categoryNote = sub.categoryNote;
     next.instPaidBefore = Installments.roundMoney(sub.instPaidBefore + paid.reduce((sum: number, part: InstallmentPart) => sum + part.payment, 0) + amount, sub.currency);
     next.remindedForDay = null; next.overdueNotifiedDay = null;
     if (mode === 'PAY_OFF' || amount >= principal - 0.005) {
@@ -129,7 +142,9 @@ export class Installments {
     if (mode === 'FEWER_TERMS') {
       const oldPayment = parts[Math.max(0, current - 1)]?.payment ?? 0;
       for (let count = 1; count <= remainTerms; count++) {
-        if (Math.max(...calc(count).map((part: InstallmentPart) => part.payment)) <= oldPayment + 0.005) { terms = count; break; }
+        let maxPayment = 0;
+        for (const part of calc(count)) if (part.payment > maxPayment) maxPayment = part.payment;
+        if (maxPayment <= oldPayment + 0.005) { terms = count; break; }
       }
     }
     const start = Installments.termDate(sub, current); next.instTermOffset = sub.instTermOffset + current - 1;
