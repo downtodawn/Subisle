@@ -7,7 +7,7 @@ import { Balance } from './Balance';
 import { Billing } from './Billing';
 import { Installments, PrepayMode, PrepayResult } from './Installments';
 
-/** 续费逻辑所需的数据操作，由数据层实现，避免 domain 直接依赖 UI 或 SQL。 */
+/** 续费逻辑所需的数据操作，由数据层实现，避�?domain 直接依赖 UI �?SQL�?*/
 export interface RenewalRepository {
   getAll(): Promise<SubscriptionItem[]>;
   get(id: number): Promise<SubscriptionItem | null>;
@@ -16,17 +16,22 @@ export interface RenewalRepository {
   addTopUp(item: TopUpItem): Promise<void>;
 }
 
-/** 通知能力接口由 HarmonyOS 通知层注入。 */
+/** 通知能力接口�?HarmonyOS 通知层注入�?*/
 export interface RenewalNotifier {
   upcoming(sub: SubscriptionItem, today: LocalDateLite): Promise<void>;
   overdue(sub: SubscriptionItem, today: LocalDateLite): Promise<void>;
   cancel(subscriptionId: number): Promise<void>;
 }
 
-/** 每日续费、手动确认、余额及提前还款业务协调器。 */
+/** 每日续费、手动确认、余额及提前还款业务协调器�?*/
 export class RenewalProcessor {
   private running: boolean = false;
-  constructor(private repository: RenewalRepository, private notifier: RenewalNotifier) {}
+  private repository: RenewalRepository;
+  private notifier: RenewalNotifier;
+  constructor(repository: RenewalRepository, notifier: RenewalNotifier) {
+    this.repository = repository;
+    this.notifier = notifier;
+  }
 
   async run(now: Date = new Date(), settings: AppSettings = new AppSettings()): Promise<void> {
     if (this.running) return;
@@ -90,9 +95,9 @@ export class RenewalProcessor {
 
   private async rollAutoRenew(source: SubscriptionItem, today: LocalDateLite): Promise<SubscriptionItem> {
     if (!source.autoRenew) return source;
-    const sub = new SubscriptionItem(); Object.assign(sub, source);
+    const sub = source.clone();  // ArkTS 禁用 Object.assign，改用 clone()
     let due = LocalDateLite.fromEpochDay(sub.nextBillingDay); let guard = 0;
-    const last = sub.isInstallment ? Installments.endDate(sub).toEpochDay() : Number.MAX_SAFE_INTEGER;
+    const last = sub.isInstallment ? Installments.endDate(sub).toEpochDay() : 9007199254740991;
     while (due.toEpochDay() < today.toEpochDay() && due.toEpochDay() <= last && guard++ < 1000) {
       const amount = Billing.amountOn(sub, due);
       if (Balance.usesBalance(sub) && !Balance.canPay(sub, amount)) break;
@@ -120,5 +125,5 @@ export class RenewalProcessor {
     return changed;
   }
 
-  private static roundMoney(value: number): number { return Math.round((value + Number.EPSILON) * 100) / 100; }
+  private static roundMoney(value: number): number { return Math.round((value + 0.000000000001) * 100) / 100; }
 }

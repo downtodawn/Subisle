@@ -45,6 +45,49 @@ export class SubscriptionItem {
   @Trace instPaidOffDay: number | null = null;
   @Trace balance: number = 0;
   @Trace payMethodNote: string = '';
+
+  /** 深拷贝（ArkTS 禁用 Object.assign，用显式字段复制） */
+  clone(): SubscriptionItem {
+    const d = new SubscriptionItem();
+    d.id = this.id;
+    d.name = this.name;
+    d.iconType = this.iconType;
+    d.iconValue = this.iconValue;
+    d.color = this.color;
+    d.amount = this.amount;
+    d.currency = this.currency;
+    d.cycleCount = this.cycleCount;
+    d.cycleUnit = this.cycleUnit;
+    d.nextBillingDay = this.nextBillingDay;
+    d.anchorDay = this.anchorDay;
+    d.payMethod = this.payMethod;
+    d.kind = this.kind;
+    d.autoRenew = this.autoRenew;
+    d.category = this.category;
+    d.remindEnabled = this.remindEnabled;
+    d.remindDaysBefore = this.remindDaysBefore;
+    d.active = this.active;
+    d.note = this.note;
+    d.presetKey = this.presetKey;
+    d.remindedForDay = this.remindedForDay;
+    d.overdueNotifiedDay = this.overdueNotifiedDay;
+    d.createdAt = this.createdAt;
+    d.sortIndex = this.sortIndex;
+    d.instPrincipal = this.instPrincipal;
+    d.instTerms = this.instTerms;
+    d.instRate = this.instRate;
+    d.instMethod = this.instMethod;
+    d.instFirstAmount = this.instFirstAmount;
+    d.instStartDay = this.instStartDay;
+    d.instTermOffset = this.instTermOffset;
+    d.instPaidBefore = this.instPaidBefore;
+    d.instPrincipalBefore = this.instPrincipalBefore;
+    d.instPaidOffDay = this.instPaidOffDay;
+    d.balance = this.balance;
+    d.payMethodNote = this.payMethodNote;
+    d.categoryNote = this.categoryNote;
+    return d;
+  }
   @Trace categoryNote: string = '';
 
   get isInstallment(): boolean { return this.kind === 'INSTALLMENT'; }

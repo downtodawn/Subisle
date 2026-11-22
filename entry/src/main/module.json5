@@ -13,6 +13,10 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
+    "requestPermissions": [
+      { "name": "ohos.permission.NOTIFICATION_CONTROLLER" },
+      { "name": "ohos.permission.PUBLISH_AGENT_REMINDER" }
+    ],
     "abilities": [
       {
         "name": "EntryAbility",
@@ -47,6 +51,12 @@
             "resource": "$profile:backup_config"
           }
         ],
+      },
+      {
+        "name": "RenewalWorkAbility",
+        "srcEntry": "./ets/work/RenewalWorkAbility.ets",
+        "type": "workScheduler",
+        "exported": false
       }
     ]
   }

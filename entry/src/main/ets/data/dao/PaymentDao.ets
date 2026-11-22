@@ -32,7 +32,7 @@ export class PaymentDao {
       await store.commit();
     } catch (error) {
       await store.rollBack();
-      throw error;
+      throw new Error('批量写入付款记录失败');
     }
     if (items.length > 0) DatabaseHelper.notifyTableChanged('payments');
   }
