@@ -46,13 +46,13 @@ struct EditPage {
   }
 
   private selectedChip(label: string, selected: boolean, action: () => void): void {
-    Text(label).fontSize(13).fontColor(selected ? '#FFFFFF' : '#374151')
-      .backgroundColor(selected ? '#0F766E' : '#F3F4F6').borderRadius(18)
+    Text(label).fontSize(13).fontColor(selected ? $r('app.color.bg_card') : '#374151')
+      .backgroundColor(selected ? $r('app.color.accent') : $r('app.color.bg_page')).borderRadius(18)
       .padding({ left: 13, right: 13, top: 8, bottom: 8 }).maxLines(1).onClick(action);
   }
 
   private sectionTitle(title: string): void {
-    Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor('#374151').maxLines(1).margin({ top: 12, bottom: 6 });
+    Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).margin({ top: 12, bottom: 6 });
   }
 
   private async save(): Promise<void> {
@@ -83,25 +83,25 @@ struct EditPage {
   build() {
     Column({ space: 10 }) {
       Row() {
-        Text('取消').fontSize(15).fontColor('#0F766E').maxLines(1).onClick(() => router.back())
-        Text(this.editId > 0 ? '编辑订阅' : '新增订阅').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1).layoutWeight(1).textAlign(TextAlign.Center)
-        Text('保存').fontSize(15).fontWeight(FontWeight.Bold).fontColor('#0F766E').maxLines(1).onClick(() => this.save())
+        Text('取消').fontSize(15).fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back())
+        Text(this.editId > 0 ? '编辑订阅' : '新增订阅').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1).textAlign(TextAlign.Center)
+        Text('保存').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.save())
       }.width('100%').padding({ top: 12, bottom: 10 })
       if (!this.loaded) {
-        Text('正在读取订阅…').fontColor('#6B7280').maxLines(1)
+        Text('正在读取订阅…').fontColor($r('app.color.text_secondary')).maxLines(1)
       } else {
         Scroll() {
           Column({ space: 8 }) {
             this.sectionTitle('名称')
-            TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor('#111827').backgroundColor('#FFFFFF').onChange((value: string) => { this.name = value; })
+            TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.name = value; })
             this.sectionTitle('金额与币种')
             Row({ space: 8 }) {
-              TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').layoutWeight(1).onChange((value: string) => { this.amountText = value; })
+              TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1).onChange((value: string) => { this.amountText = value; })
               Row({ space: 5 }) { this.selectedChip('CNY', this.currency === 'CNY', () => { this.currency = 'CNY'; }); this.selectedChip('HKD', this.currency === 'HKD', () => { this.currency = 'HKD'; }); this.selectedChip('USD', this.currency === 'USD', () => { this.currency = 'USD'; }); }
             }
             this.sectionTitle('周期')
             Row({ space: 8 }) {
-              TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').width(72).onChange((value: string) => { this.cycleCountText = value; })
+              TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })
               this.selectedChip('天', this.cycleUnit === 'DAY', () => { this.cycleUnit = 'DAY'; }); this.selectedChip('周', this.cycleUnit === 'WEEK', () => { this.cycleUnit = 'WEEK'; });
               this.selectedChip('月', this.cycleUnit === 'MONTH', () => { this.cycleUnit = 'MONTH'; }); this.selectedChip('年', this.cycleUnit === 'YEAR', () => { this.cycleUnit = 'YEAR'; });
             }
@@ -117,26 +117,26 @@ struct EditPage {
             }.width('100%')
             this.sectionTitle('下次扣款')
             Text(this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString() : this.shiftDate(LocalDateLite.today(), Math.max(1, Number(this.cycleCountText) || 1), this.cycleUnit).toIsoString())
-              .fontSize(15).fontColor('#111827').maxLines(1).padding(14).width('100%').backgroundColor('#FFFFFF').borderRadius(10)
+              .fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1).padding(14).width('100%').backgroundColor($r('app.color.bg_card')).borderRadius(10)
             Row() {
-              Text('自动续费').fontColor('#111827').layoutWeight(1).maxLines(1)
+              Text('自动续费').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
               Toggle({ type: ToggleType.Switch, isOn: this.autoRenew }).onChange((value: boolean) => { this.autoRenew = value; })
             }.width('100%').padding({ top: 8, bottom: 8 })
             Row() {
-              Text('开启扣款提醒').fontColor('#111827').layoutWeight(1).maxLines(1)
+              Text('开启扣款提醒').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
               Toggle({ type: ToggleType.Switch, isOn: this.remindEnabled }).onChange((value: boolean) => { this.remindEnabled = value; })
             }.width('100%').padding({ top: 8, bottom: 8 })
             Row({ space: 8 }) {
-              Text('提前天数').fontColor('#374151').maxLines(1)
-              TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').width(72).onChange((value: string) => { this.remindDaysText = value; })
+              Text('提前天数').fontColor($r('app.color.text_primary')).maxLines(1)
+              TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.remindDaysText = value; })
             }
             this.sectionTitle('备注')
-            TextArea({ text: this.note, placeholder: '可选' }).fontColor('#111827').backgroundColor('#FFFFFF').height(90).onChange((value: string) => { this.note = value; })
+            TextArea({ text: this.note, placeholder: '可选' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).height(90).onChange((value: string) => { this.note = value; })
           }
           .width('100%').padding({ left: 16, right: 16, bottom: 24 })
         }.layoutWeight(1)
       }
     }
-    .width('100%').height('100%').padding({ left: 16, right: 16 }).backgroundColor('#F3F4F6')
+    .width('100%').height('100%').padding({ top: 40, bottom: 36, left: 16, right: 16 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

@@ -40,24 +40,24 @@ struct SettingsPage {
   }
   build() {
     Column({ space: 14 }) {
-      Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#111827').layoutWeight(1).maxLines(1); Text('返回').fontColor('#0F766E').maxLines(1).onClick(() => router.back()); }
-      Text('显示币种').fontColor('#374151').maxLines(1)
+      Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
+      Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 8 }) { this.currencyChoice('CNY'); this.currencyChoice('HKD'); this.currencyChoice('USD'); }
-      Text('提醒时间（24 小时制）').fontColor('#374151').maxLines(1)
+      Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 8 }) {
-        TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
-        Text(':').fontColor('#374151').maxLines(1)
-        TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor('#111827').backgroundColor('#FFFFFF').width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
+        TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
+        Text(':').fontColor($r('app.color.text_primary')).maxLines(1)
+        TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
       }
-      Text('主题').fontColor('#374151').maxLines(1)
+      Text('主题').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 8 }) { this.themeChoice('SYSTEM', '跟随系统'); this.themeChoice('LIGHT', '浅色'); this.themeChoice('DARK', '深色'); }
-      Button('导出 JSON 备份').fontColor('#FFFFFF').backgroundColor('#0F766E').width('100%').onClick(() => this.backup())
-      TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor('#111827').backgroundColor('#FFFFFF').width('100%').onChange((value: string) => { this.importPath = value; })
-      Button('从路径导入备份').fontColor('#FFFFFF').backgroundColor('#2563EB').width('100%').onClick(() => this.importBackup())
-      Button('清空订阅数据').fontColor('#FFFFFF').backgroundColor('#B91C1C').width('100%').onClick(() => this.clearData())
-      Text(this.status).fontSize(12).fontColor('#6B7280').maxLines(2).width('100%')
-    }.width('100%').height('100%').padding(20).backgroundColor('#F3F4F6')
+      Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
+      TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
+      Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor('#2563EB').width('100%').onClick(() => this.importBackup())
+      Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor('#B91C1C').width('100%').onClick(() => this.clearData())
+      Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
+    }.width('100%').height('100%').padding({ top: 40, bottom: 36, left: 20, right: 20 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
-  @Builder private currencyChoice(value: string) { Text(value).fontColor(this.currency === value ? '#FFFFFF' : '#374151').backgroundColor(this.currency === value ? '#0F766E' : '#FFFFFF').padding(10).borderRadius(8).maxLines(1).onClick(() => this.saveCurrency(value)); }
-  @Builder private themeChoice(value: ThemeMode, label: string) { Text(label).fontColor(this.theme === value ? '#FFFFFF' : '#374151').backgroundColor(this.theme === value ? '#0F766E' : '#FFFFFF').padding(9).borderRadius(8).maxLines(1).onClick(async () => { this.theme = value; if (this.manager !== null) await this.manager.setTheme(value); }); }
+  @Builder private currencyChoice(value: string) { Text(value).fontColor(this.currency === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.currency === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).maxLines(1).onClick(() => this.saveCurrency(value)); }
+  @Builder private themeChoice(value: ThemeMode, label: string) { Text(label).fontColor(this.theme === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.theme === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(9).borderRadius(8).maxLines(1).onClick(async () => { this.theme = value; if (this.manager !== null) await this.manager.setTheme(value); }); }
 }

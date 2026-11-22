@@ -22,16 +22,16 @@ struct CalendarPage {
   }
   build() {
     Column({ space: 12 }) {
-      Row() { Text('日历').fontSize(22).fontWeight(FontWeight.Bold).fontColor('#111827').layoutWeight(1).maxLines(1); Text('返回').fontColor('#0F766E').maxLines(1).onClick(() => router.back()); }
-      Row() { Text('‹').fontSize(24).fontColor('#0F766E').onClick(() => this.shiftMonth(-1)); Text(this.monthTitle()).fontColor('#111827').layoutWeight(1).textAlign(TextAlign.Center).maxLines(1); Text('›').fontSize(24).fontColor('#0F766E').onClick(() => this.shiftMonth(1)); }
+      Row() { Text('日历').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
+      Row() { Text('‹').fontSize(24).fontColor($r('app.color.accent')).onClick(() => this.shiftMonth(-1)); Text(this.monthTitle()).fontColor($r('app.color.text_primary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1); Text('›').fontSize(24).fontColor($r('app.color.accent')).onClick(() => this.shiftMonth(1)); }
       GridRow({ columns: 7, gutter: 3 }) {
-        ForEach(['一', '二', '三', '四', '五', '六', '日'], (name: string) => { GridCol() { Text(name).fontColor('#6B7280').width('100%').textAlign(TextAlign.Center).maxLines(1); } }, (name: string) => name)
+        ForEach(['一', '二', '三', '四', '五', '六', '日'], (name: string) => { GridCol() { Text(name).fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Center).maxLines(1); } }, (name: string) => name)
         ForEach(this.calendarCells(), (day: number, index: number) => {
-          GridCol() { Column({ space: 3 }) { Text(day > 0 ? `${day}` : '').fontColor('#111827').maxLines(1); Text(day > 0 && this.amountFor(day) > 0 ? this.amountFor(day).toFixed(0) : '').fontSize(9).fontColor('#0F766E').maxLines(1); }.width('100%').height(48).justifyContent(FlexAlign.Center).backgroundColor('#FFFFFF').borderRadius(8); }
+          GridCol() { Column({ space: 3 }) { Text(day > 0 ? `${day}` : '').fontColor($r('app.color.text_primary')).maxLines(1); Text(day > 0 && this.amountFor(day) > 0 ? this.amountFor(day).toFixed(0) : '').fontSize(9).fontColor($r('app.color.accent')).maxLines(1); }.width('100%').height(48).justifyContent(FlexAlign.Center).backgroundColor($r('app.color.bg_card')).borderRadius(8); }
         }, (_day: number, index: number) => `${this.year}_${this.month}_${index}`)
       }
-      Text('日期下方显示当日应付估算。').fontSize(12).fontColor('#6B7280').maxLines(1)
-    }.width('100%').height('100%').padding(18).backgroundColor('#F3F4F6')
+      Text('日期下方显示当日应付估算。').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
+    }.width('100%').height('100%').padding({ top: 40, bottom: 36, left: 18, right: 18 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
   private calendarCells(): number[] {
     const first = new LocalDateLite(this.year, this.month, 1).toEpochDay();

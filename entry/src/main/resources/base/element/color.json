@@ -2,6 +2,30 @@
   "color": [
     {
       "name": "start_window_background",
+      "value": "#F3F4F6"
+    },
+    {
+      "name": "text_primary",
+      "value": "#111827"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#6B7280"
+    },
+    {
+      "name": "bg_page",
+      "value": "#F3F4F6"
+    },
+    {
+      "name": "bg_card",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "accent",
+      "value": "#0F766E"
+    },
+    {
+      "name": "text_on_accent",
       "value": "#FFFFFF"
     }
   ]
