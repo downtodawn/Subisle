@@ -46,3 +46,18 @@
 | 21 | 通知/提醒未真机验证 | 真机测试留给早上 | 可能权限申请失败或提醒不响 | 早上装好后，改一个订阅的日期到明天，看是否弹提醒 |
 | 22 | workScheduler 未真机验证 | 同上 | 后台任务可能不触发 | 早上观察；前台补偿（onForeground）是最可靠的兜底，应该能用 |
 | 23 | `Object.assign` 被 ArkTS 禁用 | ArkTS 限制（arkts-limited-stdlib） | 已修复：给 SubscriptionItem 加了 clone() 方法 | 已完成，无需处理 |
+
+---
+
+## 阶段 5b 更新（03:20）
+
+**桌面卡片已补上！** 原 TODO #20 已完成：
+- entryformability/EntryFormAbility.ets（84 行）
+- widget/pages/WidgetCard.ets（40 行）
+- resources/base/profile/form_config.json（22 行）
+- module.json5 注册 type: 'form'
+
+**但新增待真机验证：**
+| # | 项目 | 影响 | 建议 |
+|---|---|---|---|
+| 24 | 卡片未真机验证 | 可能加不到桌面 / 数据不显示 | 早上长按桌面 → 服务卡片 → Subnook → 添加，看是否显示 |

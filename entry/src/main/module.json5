@@ -1,4 +1,4 @@
-{
+﻿{
   "module": {
     "name": "entry",
     "type": "entry",
@@ -57,7 +57,20 @@
         "srcEntry": "./ets/work/RenewalWorkAbility.ets",
         "type": "workScheduler",
         "exported": false
+      },
+      {
+        "name": "EntryFormAbility",
+        "srcEntry": "./ets/entryformability/EntryFormAbility.ets",
+        "type": "form",
+        "exported": true,
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
       }
     ]
   }
 }
+
