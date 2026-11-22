@@ -29,6 +29,10 @@ struct Index {
     await SubscriptionDao.deleteById(this.context(), id);
   }
 
+  private openTab(url: string): void {
+    router.pushUrl({ url: url });
+  }
+
   build() {
     Column({ space: 16 }) {
       Row() {
@@ -61,7 +65,18 @@ struct Index {
           }
         }.width('100%').layoutWeight(1)
       }
+      Row({ space: 4 }) {
+        this.tabButton('首页', true, () => {});
+        this.tabButton('统计', false, () => this.openTab('pages/StatsPage'));
+        this.tabButton('日历', false, () => this.openTab('pages/CalendarPage'));
+        this.tabButton('设置', false, () => this.openTab('pages/SettingsPage'));
+      }.width('100%').padding({ top: 8, bottom: 4 }).backgroundColor('#FFFFFF').borderRadius(14)
     }
     .width('100%').height('100%').padding(18).backgroundColor('#F3F4F6')
+  }
+
+  @Builder private tabButton(title: string, selected: boolean, action: () => void) {
+    Text(title).fontColor(selected ? '#0F766E' : '#6B7280').fontSize(13).maxLines(1)
+      .textAlign(TextAlign.Center).layoutWeight(1).padding(9).onClick(action);
   }
 }
