@@ -1,0 +1,148 @@
+import { relationalStore } from '@kit.ArkData';
+import { common } from '@kit.AbilityKit';
+import { DatabaseHelper } from '../DatabaseHelper';
+
+export type CycleUnit = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+export type SubKind = 'SUBSCRIPTION' | 'INSTALLMENT';
+export type InstallmentMethod = 'INTEREST_FREE' | 'FEE' | 'FEE_UPFRONT' | 'EQUAL_PAYMENT' | 'EQUAL_PRINCIPAL';
+
+/** 与原项目保持一致的订阅与分期数据模型。 */
+@ObservedV2
+export class SubscriptionItem {
+  @Trace id: number = 0;
+  @Trace name: string = '';
+  @Trace iconType: string = 'TEXT';
+  @Trace iconValue: string = '';
+  @Trace color: number = 0xFF00897B;
+  @Trace amount: number = 0;
+  @Trace currency: string = 'CNY';
+  @Trace cycleCount: number = 1;
+  @Trace cycleUnit: CycleUnit = 'MONTH';
+  @Trace nextBillingDay: number = 0;
+  @Trace anchorDay: number = 1;
+  @Trace payMethod: string = 'OTHER';
+  @Trace kind: SubKind = 'SUBSCRIPTION';
+  @Trace autoRenew: boolean = true;
+  @Trace category: string = 'OTHER';
+  @Trace remindEnabled: boolean = true;
+  @Trace remindDaysBefore: number = 3;
+  @Trace active: boolean = true;
+  @Trace note: string = '';
+  @Trace presetKey: string | null = null;
+  @Trace remindedForDay: number | null = null;
+  @Trace overdueNotifiedDay: number | null = null;
+  @Trace createdAt: number = Date.now();
+  @Trace sortIndex: number = 0;
+  @Trace instPrincipal: number = 0;
+  @Trace instTerms: number = 0;
+  @Trace instRate: number = 0;
+  @Trace instMethod: InstallmentMethod = 'FEE';
+  @Trace instFirstAmount: number | null = null;
+  @Trace instStartDay: number = 0;
+  @Trace instTermOffset: number = 0;
+  @Trace instPaidBefore: number = 0;
+  @Trace instPrincipalBefore: number = 0;
+  @Trace instPaidOffDay: number | null = null;
+  @Trace balance: number = 0;
+  @Trace payMethodNote: string = '';
+  @Trace categoryNote: string = '';
+
+  get isInstallment(): boolean { return this.kind === 'INSTALLMENT'; }
+}
+
+export class SubscriptionDao {
+  static async getAll(context: common.Context): Promise<SubscriptionItem[]> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.orderByDesc('active');
+    predicates.orderByAsc('nextBillingDay');
+    const resultSet = await store.query(predicates);
+    const list: SubscriptionItem[] = [];
+    try {
+      while (resultSet.goToNextRow()) list.push(SubscriptionDao.mapRow(resultSet));
+    } finally { resultSet.close(); }
+    return list;
+  }
+
+  static async get(context: common.Context, id: number): Promise<SubscriptionItem | null> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.equalTo('id', id);
+    const resultSet = await store.query(predicates);
+    try { return resultSet.goToNextRow() ? SubscriptionDao.mapRow(resultSet) : null; }
+    finally { resultSet.close(); }
+  }
+
+  static async insert(context: common.Context, item: SubscriptionItem): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const rowId = await store.insert('subscriptions', SubscriptionDao.toValuesBucket(item, false));
+    if (rowId > 0) { item.id = rowId; DatabaseHelper.notifyTableChanged('subscriptions'); }
+    return rowId;
+  }
+
+  static async update(context: common.Context, item: SubscriptionItem): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.equalTo('id', item.id);
+    const rows = await store.update(SubscriptionDao.toValuesBucket(item, true), predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
+    return rows;
+  }
+
+  static async deleteById(context: common.Context, id: number): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.equalTo('id', id);
+    const rows = await store.delete(predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
+    return rows;
+  }
+
+  private static toValuesBucket(item: SubscriptionItem, includeId: boolean): relationalStore.ValuesBucket {
+    const bucket: relationalStore.ValuesBucket = {
+      'name': item.name, 'iconType': item.iconType, 'iconValue': item.iconValue, 'color': item.color,
+      'amount': item.amount, 'currency': item.currency, 'cycleCount': item.cycleCount, 'cycleUnit': item.cycleUnit,
+      'nextBillingDay': item.nextBillingDay, 'anchorDay': item.anchorDay, 'payMethod': item.payMethod,
+      'kind': item.kind, 'autoRenew': item.autoRenew ? 1 : 0, 'category': item.category,
+      'remindEnabled': item.remindEnabled ? 1 : 0, 'remindDaysBefore': item.remindDaysBefore,
+      'active': item.active ? 1 : 0, 'note': item.note, 'presetKey': item.presetKey,
+      'remindedForDay': item.remindedForDay, 'overdueNotifiedDay': item.overdueNotifiedDay,
+      'createdAt': item.createdAt, 'sortIndex': item.sortIndex,
+      'instPrincipal': item.instPrincipal, 'instTerms': item.instTerms, 'instRate': item.instRate,
+      'instMethod': item.instMethod, 'instFirstAmount': item.instFirstAmount, 'instStartDay': item.instStartDay,
+      'instTermOffset': item.instTermOffset, 'instPaidBefore': item.instPaidBefore,
+      'instPrincipalBefore': item.instPrincipalBefore, 'instPaidOffDay': item.instPaidOffDay,
+      'balance': item.balance, 'payMethodNote': item.payMethodNote, 'categoryNote': item.categoryNote
+    };
+    if (includeId) bucket['id'] = item.id;
+    return bucket;
+  }
+
+  private static mapRow(rs: relationalStore.ResultSet): SubscriptionItem {
+    const item = new SubscriptionItem();
+    item.id = rs.getLong(rs.getColumnIndex('id')); item.name = rs.getString(rs.getColumnIndex('name'));
+    item.iconType = rs.getString(rs.getColumnIndex('iconType')); item.iconValue = rs.getString(rs.getColumnIndex('iconValue'));
+    item.color = rs.getLong(rs.getColumnIndex('color')); item.amount = rs.getDouble(rs.getColumnIndex('amount'));
+    item.currency = rs.getString(rs.getColumnIndex('currency')); item.cycleCount = rs.getLong(rs.getColumnIndex('cycleCount'));
+    item.cycleUnit = rs.getString(rs.getColumnIndex('cycleUnit')) as CycleUnit;
+    item.nextBillingDay = rs.getLong(rs.getColumnIndex('nextBillingDay')); item.anchorDay = rs.getLong(rs.getColumnIndex('anchorDay'));
+    item.payMethod = rs.getString(rs.getColumnIndex('payMethod')); item.kind = rs.getString(rs.getColumnIndex('kind')) as SubKind;
+    item.autoRenew = rs.getLong(rs.getColumnIndex('autoRenew')) === 1; item.category = rs.getString(rs.getColumnIndex('category'));
+    item.remindEnabled = rs.getLong(rs.getColumnIndex('remindEnabled')) === 1;
+    item.remindDaysBefore = rs.getLong(rs.getColumnIndex('remindDaysBefore')); item.active = rs.getLong(rs.getColumnIndex('active')) === 1;
+    item.note = rs.getString(rs.getColumnIndex('note'));
+    const presetIndex = rs.getColumnIndex('presetKey'); item.presetKey = rs.isColumnNull(presetIndex) ? null : rs.getString(presetIndex);
+    const remindedIndex = rs.getColumnIndex('remindedForDay'); item.remindedForDay = rs.isColumnNull(remindedIndex) ? null : rs.getLong(remindedIndex);
+    const overdueIndex = rs.getColumnIndex('overdueNotifiedDay'); item.overdueNotifiedDay = rs.isColumnNull(overdueIndex) ? null : rs.getLong(overdueIndex);
+    item.createdAt = rs.getLong(rs.getColumnIndex('createdAt')); item.sortIndex = rs.getLong(rs.getColumnIndex('sortIndex'));
+    item.instPrincipal = rs.getDouble(rs.getColumnIndex('instPrincipal')); item.instTerms = rs.getLong(rs.getColumnIndex('instTerms'));
+    item.instRate = rs.getDouble(rs.getColumnIndex('instRate')); item.instMethod = rs.getString(rs.getColumnIndex('instMethod')) as InstallmentMethod;
+    const firstIndex = rs.getColumnIndex('instFirstAmount'); item.instFirstAmount = rs.isColumnNull(firstIndex) ? null : rs.getDouble(firstIndex);
+    item.instStartDay = rs.getLong(rs.getColumnIndex('instStartDay')); item.instTermOffset = rs.getLong(rs.getColumnIndex('instTermOffset'));
+    item.instPaidBefore = rs.getDouble(rs.getColumnIndex('instPaidBefore')); item.instPrincipalBefore = rs.getDouble(rs.getColumnIndex('instPrincipalBefore'));
+    const paidOffIndex = rs.getColumnIndex('instPaidOffDay'); item.instPaidOffDay = rs.isColumnNull(paidOffIndex) ? null : rs.getLong(paidOffIndex);
+    item.balance = rs.getDouble(rs.getColumnIndex('balance')); item.payMethodNote = rs.getString(rs.getColumnIndex('payMethodNote'));
+    item.categoryNote = rs.getString(rs.getColumnIndex('categoryNote'));
+    return item;
+  }
+}

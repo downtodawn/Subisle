@@ -1,0 +1,84 @@
+import { AppStorageV2 } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+import { DatabaseHelper, TableName } from '../data/DatabaseHelper';
+import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
+
+/**
+ * 全局单一状态树（状态管理 V2）
+ * 原始数据用 @Trace 标记，派生数据用 get 计算属性
+ */
+@ObservedV2
+export class AppStore {
+  @Trace subs: SubscriptionItem[] = [];
+  @Trace displayCurrency: string = 'CNY';
+  @Trace loaded: boolean = false;
+
+  private appContext: common.Context | null = null;
+  private reloadTimer: number = -1;
+  private isSubscribed: boolean = false;
+
+  static getInstance(): AppStore {
+    const store = AppStorageV2.connect(AppStore, 'GlobalAppStore', () => new AppStore());
+    return store!;
+  }
+
+  get activeSubs(): SubscriptionItem[] {
+    return this.subs.filter((s: SubscriptionItem) => s.active && !s.isInstallment);
+  }
+
+  get activeInstallments(): SubscriptionItem[] {
+    return this.subs.filter((s: SubscriptionItem) => s.active && s.isInstallment);
+  }
+
+  /** 简易月度估算（阶段 1 用，阶段 2 会换成 Billing.ets 的精确计算） */
+  get simpleMonthlyEstimate(): number {
+    let sum: number = 0;
+    for (const s of this.activeSubs) {
+      if (s.cycleCount <= 0) {
+        continue;
+      }
+      if (s.cycleUnit === 'MONTH') {
+        sum += s.amount / s.cycleCount;
+      } else if (s.cycleUnit === 'YEAR') {
+        sum += s.amount / (12 * s.cycleCount);
+      } else if (s.cycleUnit === 'WEEK') {
+        sum += (s.amount * 4.333) / s.cycleCount;
+      } else if (s.cycleUnit === 'DAY') {
+        sum += (s.amount * 30) / s.cycleCount;
+      }
+    }
+    return sum;
+  }
+
+  async init(context: common.Context): Promise<void> {
+    this.appContext = context.getApplicationContext();
+    await DatabaseHelper.getStore(this.appContext);
+
+    if (!this.isSubscribed) {
+      DatabaseHelper.subscribe((_table: TableName) => {
+        this.scheduleReload();
+      });
+      this.isSubscribed = true;
+    }
+    await this.reloadAll();
+  }
+
+  private scheduleReload(): void {
+    if (this.reloadTimer !== -1) {
+      clearTimeout(this.reloadTimer);
+    }
+    // 250ms 防抖，避免批量写入时重复查询
+    this.reloadTimer = setTimeout(() => {
+      this.reloadAll();
+    }, 250);
+  }
+
+  async reloadAll(): Promise<void> {
+    if (this.appContext === null) {
+      return;
+    }
+    const latest = await SubscriptionDao.getAll(this.appContext);
+    this.subs = latest;
+    this.loaded = true;
+  }
+}

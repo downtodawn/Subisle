@@ -1,0 +1,26 @@
+{
+  "modulePathMap": {
+    "entry": "C:\\Users\\1\\Desktop\\Myapp\\SubnookHarmony\\entry"
+  },
+  "compileMode": "esmodule",
+  "projectRootPath": "C:\\Users\\1\\Desktop\\Myapp\\SubnookHarmony",
+  "nodeModulesPath": "C:\\Users\\1\\Desktop\\Myapp\\SubnookHarmony\\entry\\.test\\default\\intermediates\\loader_out\\default\\node_modules",
+  "byteCodeHarInfo": {},
+  "declarationEntry": [],
+  "moduleName": "entry",
+  "hspNameOhmMap": {},
+  "harNameOhmMap": {},
+  "packageManagerType": "ohpm",
+  "compileEntry": [
+    "C:\\Users\\1\\Desktop\\Myapp\\SubnookHarmony\\entry\\.test\\default\\generated\\r\\default\\ResourceTable.ts"
+  ],
+  "otherCompileFiles": [],
+  "dynamicImportLibInfo": {},
+  "routerMap": [],
+  "hspResourcesMap": {},
+  "updateVersionInfo": {},
+  "customizedHar": false,
+  "anBuildOutPut": "C:\\Users\\1\\Desktop\\Myapp\\SubnookHarmony\\entry\\.test\\default\\intermediates\\loader_out\\default\\an\\arm64-v8a",
+  "anBuildMode": "type",
+  "buildConfigPath": ".test\\config\\buildConfig.json"
+}
