@@ -13,6 +13,8 @@ export interface RenewalRepository {
   get(id: number): Promise<SubscriptionItem | null>;
   save(item: SubscriptionItem): Promise<void>;
   addPayment(item: PaymentItem): Promise<void>;
+  getPayments(subscriptionId: number): Promise<PaymentItem[]>;
+  deletePayment(id: number): Promise<void>;
   addTopUp(item: TopUpItem): Promise<void>;
 }
 
@@ -75,6 +77,23 @@ export class RenewalProcessor {
     const sub = await this.repository.get(id); if (sub === null || Installments.isFinished(sub)) return;
     sub.nextBillingDay = Billing.next(sub).toEpochDay(); sub.overdueNotifiedDay = null;
     await this.repository.save(Installments.normalize(sub)); await this.notifier.cancel(sub.id);
+  }
+
+  async undoLatestPayment(id: number): Promise<boolean> {
+    const sub = await this.repository.get(id);
+    if (sub === null) return false;
+    const payments = await this.repository.getPayments(id);
+    if (payments.length === 0) return false;
+    let latest = payments[0];
+    for (const payment of payments) if (payment.recordedAt > latest.recordedAt) latest = payment;
+    await this.repository.deletePayment(latest.id);
+    const prev = Billing.prev(sub, LocalDateLite.fromEpochDay(sub.nextBillingDay));
+    sub.nextBillingDay = prev.toEpochDay();
+    sub.overdueNotifiedDay = null;
+    sub.balance = RenewalProcessor.roundMoney(sub.balance + latest.balanceUsed);
+    await this.repository.save(Installments.normalize(sub));
+    await this.notifier.cancel(sub.id);
+    return true;
   }
 
   async prepay(id: number, amount: number, mode: PrepayMode, today: LocalDateLite = Billing.today()): Promise<PrepayResult | null> {

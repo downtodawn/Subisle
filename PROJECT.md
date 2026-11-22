@@ -462,3 +462,169 @@ C:\Users\1\Documents\deepseek-harness\default-workspace\Subnook\Subnook\app\src\
 · preferences 改完必须 await flush()
 · 批量写入用 beginTransaction / commit / rollBack
 ```
+
+---
+
+# 【2026-11-23 03:30 更新】阶段 3-6 完成 —— 新增踩坑记录
+
+## 阶段 3-6 交付
+
+```
+阶段 3（02:53-02:58，271 秒 / 65,789 tokens）
+  components/SubIcon.ets            14 行
+  components/SubscriptionCard.ets   41 行
+  components/SummaryHeader.ets      31 行
+  pages/EditPage.ets               142 行
+  pages/Index.ets                   67 行（改造）
+
+阶段 4（02:59-03:02，185 秒 / 54,153 tokens）
+  pages/SettingsPage.ets            63 行
+  data/BackupManager.ets            42 行
+  pages/StatsPage.ets               41 行
+  pages/CalendarPage.ets            46 行
+
+阶段 5（03:02-03:15，含超时排查）
+  service/NotificationService.ets
+  service/Scheduler.ets
+  service/RenewalRuntime.ets
+  work/RenewalWorkAbility.ets
+  module.json5 加权限 + workScheduler 声明
+  EntryAbility.onForeground 接前台补偿
+
+阶段 5b（03:16-03:19）
+  entryformability/EntryFormAbility.ets   84 行
+  widget/pages/WidgetCard.ets             40 行
+  resources/base/profile/form_config.json 22 行
+
+阶段 6（03:20-03:28）
+  安全区适配（expandSafeArea + padding）
+  深色模式（语义色 + 浅色/深色两套 color.json）
+  移除 EntryAbility 的强制浅色
+```
+
+## ⚠️⚠️⚠️ 新增踩坑（必须记住）
+
+### 坑 4：ArkTS 禁用 `Object.assign`
+
+**现象：**
+```
+ERROR: 10605144 ArkTS Compiler Error
+Usage of standard library is restricted (arkts-limited-stdlib)
+```
+
+**原因：** `Object.assign` 在 ArkTS 的受限标准库清单里。
+
+**解决：给类加显式的 clone() 方法**
+```typescript
+// ❌ 错误
+const copy = new SubscriptionItem(); Object.assign(copy, source);
+
+// ✅ 正确
+const copy = source.clone();
+
+// 在 SubscriptionItem 里加：
+clone(): SubscriptionItem {
+  const d = new SubscriptionItem();
+  d.id = this.id;
+  d.name = this.name;
+  // ... 37 个字段逐个复制
+  return d;
+}
+```
+
+### 坑 5：`getRdbStore` 签名只有三种
+
+```typescript
+getRdbStore(context, config): Promise<RdbStore>                    // 2 参数（用这个）
+getRdbStore(context, config, callback: AsyncCallback<RdbStore>): void  // 3 参数必须传回调
+getRdbStoreSync(context, config): RdbStore                        // 同步
+
+// ❌ 错误：把版本号当第 3 个参数
+getRdbStore(context, config, DB_VERSION)
+
+// ✅ 正确：版本号拿到 store 后再设
+const rdb = await getRdbStore(context, config);
+rdb.version = DB_VERSION;
+```
+
+### 坑 6：`DROP TABLE` 不能写在每次 getStore 里
+
+```typescript
+// ❌ 错误：每次打开 App 数据清空
+await rdb.executeSql('DROP TABLE IF EXISTS subscriptions;');
+
+// ✅ 正确：只在版本变化时重建
+const currentVersion = rdb.version;
+if (currentVersion !== DB_VERSION) {
+  await rdb.executeSql('DROP TABLE ...');
+  await rdb.executeSql('CREATE TABLE ...');
+  rdb.version = DB_VERSION;
+} else {
+  await rdb.executeSql('CREATE TABLE IF NOT EXISTS ...');
+}
+```
+
+### 坑 7：Codex CLI 调用超过 5 分钟会被 win_bash 杀掉
+
+**现象：** shell 超时后 Codex 进程被连带杀掉，代码改了一半，编译失败。
+
+**解决：用 `run_in_background: true`**
+```bash
+"$CODEX" exec --skip-git-repo-check --sandbox workspace-write \
+  -o out.txt "$(cat prompt.txt)" > log.txt 2>&1
+# 用 run_in_background: true 启动
+# 然后用 job_output 轮询
+```
+
+### 坑 8：V2 状态管理不能混用 V1
+
+```
+@ComponentV2 组件里不能用 @State / @ObjectLink
+必须用 @Local / @Param / @Event
+
+@ObservedV2 类只能配合 @ComponentV2
+V1/V2 混用会报错或不生效
+```
+
+## 阶段 3-6 的经验规则（追加到之前的 7 条）
+
+```
+8.  ArkTS 禁用 Object.assign → 用类自己的 clone()
+9.  getRdbStore 只有 2 参数版（Promise），版本号单独设
+10. DROP TABLE 只在版本变化时执行
+11. Codex CLI 长任务必须 run_in_background
+12. V2 状态管理用 @Local/@Param，不用 @State/@ObjectLink
+13. Canvas 画图表要 CanvasRenderingContext2D，不用第三方库
+14. preferences 每次写都要 await flush()
+15. 深色模式用语义色（$r('app.color.xxx')）+ 两套 color.json
+16. 挖孔屏要 expandSafeArea + padding
+```
+
+## 当前代码规模
+
+```
+全部 ets 文件：约 2,100 行
+├── utils/           79 行（LocalDateLite）
+├── data/           600+ 行（DB + DAO + Manager）
+├── domain/         430+ 行（Billing/Balance/Installments/Renewal）
+├── state/           84 行（AppStore）
+├── components/      86 行（SubIcon/Card/SummaryHeader）
+├── pages/          450+ 行（Index/Edit/Stats/Calendar/Settings）
+├── service/        150+ 行（Notification/Scheduler/Runtime）
+├── work/           40 行（RenewalWorkAbility）
+└── entryformability/ 84 行（EntryFormAbility）
+```
+
+## 已知局限（详见 TODO清单.md）
+
+```
+• 统计趋势图是示意柱形，不是真实数据
+• 日历只显示下次扣款日，未展开重复账期
+• 备份导入要手输路径
+• 汇率是内置基准值
+• 图标选择只有首字/emoji
+• 没有排序/筛选
+• 没有分期表单
+• 没有手动确认付款（正在补）
+• App 图标还是模板的
+```

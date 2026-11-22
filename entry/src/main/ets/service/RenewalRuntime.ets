@@ -18,6 +18,8 @@ export class RenewalRuntime implements RenewalRepository, RenewalNotifier {
   async get(id: number): Promise<SubscriptionItem | null> { return SubscriptionDao.get(this.context, id); }
   async save(item: SubscriptionItem): Promise<void> { await SubscriptionDao.update(this.context, item); }
   async addPayment(item: PaymentItem): Promise<void> { await PaymentDao.insert(this.context, item); }
+  async getPayments(subscriptionId: number): Promise<PaymentItem[]> { return PaymentDao.getForSubscription(this.context, subscriptionId); }
+  async deletePayment(id: number): Promise<void> { await PaymentDao.deleteById(this.context, id); }
   async addTopUp(item: TopUpItem): Promise<void> { await TopUpDao.insert(this.context, item); }
   async upcoming(sub: SubscriptionItem, today: LocalDateLite): Promise<void> { await NotificationService.upcoming(sub, today); }
   async overdue(sub: SubscriptionItem, today: LocalDateLite): Promise<void> { await NotificationService.overdue(sub, today); }

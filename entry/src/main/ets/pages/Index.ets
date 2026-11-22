@@ -5,6 +5,8 @@ import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { SummaryPeriod } from '../data/SettingsManager';
 import { SummaryHeader } from '../components/SummaryHeader';
 import { SubscriptionCard } from '../components/SubscriptionCard';
+import { RenewalProcessor } from '../domain/RenewalProcessor';
+import { RenewalRuntime } from '../service/RenewalRuntime';
 
 @Entry
 @ComponentV2
@@ -27,6 +29,22 @@ struct Index {
 
   private async deleteItem(id: number): Promise<void> {
     await SubscriptionDao.deleteById(this.context(), id);
+  }
+
+  private async confirmPaid(id: number): Promise<void> {
+    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id);
+    await this.store.reloadAll();
+  }
+
+  private async skipCurrent(id: number): Promise<void> {
+    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).skip(id);
+    await this.store.reloadAll();
+  }
+
+  private async undoLatest(id: number): Promise<void> {
+    const changed = await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).undoLatestPayment(id);
+    if (!changed) return;
+    await this.store.reloadAll();
   }
 
   private openTab(url: string): void {
@@ -54,13 +72,15 @@ struct Index {
           if (this.store.activeSubs.length > 0) {
             ListItem() { Text(`订阅中 (${this.store.activeSubs.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1) }
             ForEach(this.store.activeSubs, (item: SubscriptionItem) => {
-              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id) }) }
+              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
+                onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } }) }
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
           }
           if (this.store.activeInstallments.length > 0) {
             ListItem() { Text(`分期还款 (${this.store.activeInstallments.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1) }
             ForEach(this.store.activeInstallments, (item: SubscriptionItem) => {
-              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id) }) }
+              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
+                onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } }) }
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
           }
         }.width('100%').layoutWeight(1)

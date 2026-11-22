@@ -9,7 +9,7 @@ export class PaymentDao {
     const store = await DatabaseHelper.getStore(context);
     const predicates = new relationalStore.RdbPredicates('payments');
     predicates.equalTo('subscriptionId', subscriptionId);
-    predicates.orderByDesc('billingDay');
+    predicates.orderByDesc('recordedAt');
     const rs = await store.query(predicates);
     const items: PaymentItem[] = [];
     try { while (rs.goToNextRow()) items.push(PaymentDao.mapRow(rs)); }
