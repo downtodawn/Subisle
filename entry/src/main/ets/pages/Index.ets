@@ -2,7 +2,7 @@ import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
-import { SummaryPeriod } from '../data/SettingsManager';
+import { SummaryPeriod, SettingsManager, SortOrder } from '../data/SettingsManager';
 import { SummaryHeader } from '../components/SummaryHeader';
 import { SubscriptionCard } from '../components/SubscriptionCard';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
@@ -13,10 +13,41 @@ import { RenewalRuntime } from '../service/RenewalRuntime';
 struct Index {
   private store: AppStore = AppStore.getInstance();
   @Local period: SummaryPeriod = 'MONTH';
+  @Local sortOrder: SortOrder = 'NEXT_DATE';
+  private settings: SettingsManager | null = null;
 
   aboutToAppear(): void {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.store.init(context);
+    this.loadSort();
+  }
+
+
+  private async loadSort(): Promise<void> {
+    this.settings = await SettingsManager.create(this.context());
+    this.sortOrder = (await this.settings.get()).sort;
+  }
+
+  private sortTitle(): string {
+    if (this.sortOrder === 'AMOUNT') return 'Amount';
+    if (this.sortOrder === 'NAME') return 'Name';
+    return 'Next due';
+  }
+
+  private async cycleSort(): Promise<void> {
+    const next: SortOrder = this.sortOrder === 'NEXT_DATE' ? 'AMOUNT' : (this.sortOrder === 'AMOUNT' ? 'NAME' : 'NEXT_DATE');
+    this.sortOrder = next;
+    if (this.settings !== null) await this.settings.setSort(next, next !== 'AMOUNT');
+  }
+
+  private sortedItems(items: SubscriptionItem[]): SubscriptionItem[] {
+    const result = [...items];
+    result.sort((a: SubscriptionItem, b: SubscriptionItem) => {
+      if (this.sortOrder === 'AMOUNT') return b.amount - a.amount;
+      if (this.sortOrder === 'NAME') return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+      return a.nextBillingDay - b.nextBillingDay;
+    });
+    return result;
   }
 
   private context(): common.UIAbilityContext {
@@ -57,6 +88,7 @@ struct Index {
         Text('Subnook').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
         Button('+ 添加').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.openEdit(0))
       }.width('100%')
+      Row() { Text(`Sort: ${this.sortTitle()}  next`).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.cycleSort()); }.width('100%')
       SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period,
         onPeriodChange: (period: SummaryPeriod) => { this.period = period; } })
       if (!this.store.loaded) {
@@ -71,14 +103,14 @@ struct Index {
         List({ space: 10 }) {
           if (this.store.activeSubs.length > 0) {
             ListItem() { Text(`订阅中 (${this.store.activeSubs.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1) }
-            ForEach(this.store.activeSubs, (item: SubscriptionItem) => {
+            ForEach(this.sortedItems(this.store.activeSubs), (item: SubscriptionItem) => {
               ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
                 onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } }) }
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
           }
           if (this.store.activeInstallments.length > 0) {
             ListItem() { Text(`分期还款 (${this.store.activeInstallments.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1) }
-            ForEach(this.store.activeInstallments, (item: SubscriptionItem) => {
+            ForEach(this.sortedItems(this.store.activeInstallments), (item: SubscriptionItem) => {
               ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
                 onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } }) }
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
