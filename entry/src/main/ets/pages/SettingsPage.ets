@@ -137,7 +137,15 @@ export struct SettingsPage {
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
       TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
       Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
-      Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => this.clearData())
+      Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => {
+        AlertDialog.show({
+          title: '清空所有订阅数据',
+          message: '此操作会删除全部订阅，且不可恢复。建议先导出 JSON 备份。',
+          autoCancel: true,
+          primaryButton: { value: '取消', action: () => {} },
+          secondaryButton: { value: '确认清空', fontColor: '#DC2626', action: () => { this.clearData(); } }
+        });
+      })
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
       if (this.showCalendarDiagnosis) {
         Column({ space: 12 }) {
