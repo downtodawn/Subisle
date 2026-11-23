@@ -302,3 +302,24 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 
 **验证方法**：往两个库都查，看哪个有 App 创建的数据。
 
+## 2026-11-24 00:26-00:30 继续修
+
+### 修复：备份导出字段名带 __ob_ 前缀（🔴 严重）
+
+**现象**：导出的 JSON 是 `{"__ob_name":"B站大会员","__ob_amount":148,...}`
+→ 无法被自己导入（import 读 item.name）
+→ 不兼容安卓原版格式
+
+**原因**：SubscriptionItem 是 `@ObservedV2` 类，ArkTS 序列化时字段名自动加 `__ob_` 前缀
+
+**修法**：`JSON.stringify(payload).replace(/__ob_/g, '')`
+
+**验证**：导出文件字段名正常（name/amount/currency/payMethod/category），中文正常 ✅
+
+### 尝试过但失败的方案（记录）
+
+1. 手动构造 plain object → ArkTS 报错 `arkts-no-untyped-obj-literals`（对象字面量必须有明确 interface）
+2. 定义完整 interface（37 字段）→ 太啰嗦，改用字符串替换
+
+**commit**: (见下)
+
