@@ -161,7 +161,7 @@ export struct SettingsPage {
         }.width('88%').height('65%').padding(20).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Center)
           .position({ x: '6%', y: '17%' })
       }
-    }.width('100%').constraintSize({ maxWidth: 2000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 36, left: 20, right: 20 })
+    }.width('100%').constraintSize({ maxWidth: 2000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 20, right: 20 })
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
   }

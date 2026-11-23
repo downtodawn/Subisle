@@ -276,7 +276,7 @@ export struct StatsPage {
               .fontColor($r('app.color.text_secondary')).maxLines(1);
           }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10).onClick(() => this.openEdit(sub.id));
         }, (sub: SubscriptionItem) => `${sub.id}`)
-      }.width('100%').constraintSize({ maxWidth: 2000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 36, left: 18, right: 18 }).backgroundColor($r('app.color.bg_page'))
+      }.width('100%').constraintSize({ maxWidth: 2000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 18, right: 18 }).backgroundColor($r('app.color.bg_page'))
     }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }
