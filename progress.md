@@ -491,3 +491,44 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 
 **踩坑**：删除 ArkUI 代码块时容易留下多余的 `}`，编译报 "Cannot find name 'layoutWeight'" 就是这个原因
 
+### ✅ 修复 3：批量提醒页布局
+
+- 订阅项文字居中 → 左对齐（`alignItems(HorizontalAlign.Start)`）
+- 批量设置面板标题居中 → 左对齐
+- 提前天数行：文字占位（`layoutWeight(1)`），输入框靠右
+
+**验证**：截图 56/57/59/60 ✅
+
+### ✅ 修复 4：批量提醒面板不读实际值（🔴 会误伤数据）
+
+**现象**：点「下一步」时面板固定显示 true/3/false（默认值），不读选中订阅的实际设置
+
+**后果**：如果用户只想改天数，点应用会把「同步日历」等其他设置一并覆盖掉
+
+**修法**：加 `openPanel()`，打开时读第一个选中项的实际值初始化
+
+**验证**：改 DB 为 7 天 → 重启 App → 面板显示 7（截图 61/63）✅
+
+### ✅ 修复 5：提前提醒天数无上限校验
+
+**现象**：输入框可输入 750 天（甚至 7500），会直接存进 DB
+
+**修法**：`Math.max(0, ...)` → `Math.min(30, Math.max(0, ...))`，编辑页 + 批量页各一处
+
+**验证**：输入 35 → 应用 → 面板显示 30（clamp 生效，截图 62）✅
+
+### 📌 踩坑记录（重要）
+
+1. **截图坐标 ≠ 原图坐标**：截图 2800x1840 被缩放到 1596x1049，`read_image` 看到的坐标要乘 1.754 才是 hdc 点击坐标。**dump 的 bounds 才是原图坐标**。
+2. **hdc sqlite3 与 App 的 RDB 不同步**：App 写入 30 后 sqlite3 读到旧值 3；sqlite3 改 3 后 App 仍读 30。改数据必须 force-stop + `PRAGMA wal_checkpoint(TRUNCATE)` 再改。
+3. **`uitest uiInput inputText` 需要 3 个参数**：`inputText <x> <y> <text>`，只给 text 会报「The number of parameters is incorrect」。
+4. **弹出键盘会遮挡下方按钮**：先点「完成」关掉键盘再点按钮。
+
+### 本轮 commits
+- 375737a: 深色模式修复
+- e8dac53: 货币弹窗主题色
+- a25e4b8: 货币弹窗 bindContentCover
+- a0f07ce: 批量提醒左对齐
+- eee3fad: 面板布局
+- a4e6c24: 提前天数上限校验
+
