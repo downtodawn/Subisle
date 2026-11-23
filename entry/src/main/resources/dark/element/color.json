@@ -2,31 +2,31 @@
   "color": [
     {
       "name": "start_window_background",
-      "value": "#111827"
+      "value": "#000000"
     },
     {
       "name": "text_primary",
-      "value": "#F9FAFB"
+      "value": "#FFFFFF"
     },
     {
       "name": "text_secondary",
-      "value": "#A1A1AA"
+      "value": "#8E8E93"
     },
     {
       "name": "bg_page",
-      "value": "#111827"
+      "value": "#000000"
     },
     {
       "name": "bg_card",
-      "value": "#1F2937"
+      "value": "#1A1A1F"
     },
     {
       "name": "accent",
-      "value": "#5EEAD4"
+      "value": "#A78BFA"
     },
     {
       "name": "text_on_accent",
-      "value": "#0B1220"
+      "value": "#0A0A0F"
     },
     {
       "name": "accent_info",
@@ -38,7 +38,7 @@
     },
     {
       "name": "danger_bg",
-      "value": "#7F1D1D"
+      "value": "#3F1D1D"
     }
   ]
 }

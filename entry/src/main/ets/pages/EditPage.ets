@@ -167,10 +167,12 @@ struct EditPage {
             this.sectionTitle('名称')
             TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.name = value; })
             this.sectionTitle('金额与币种')
-            Row({ space: 8 }) {
-              TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1).onChange((value: string) => { this.amountText = value; })
-              Row({ space: 0 }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(currencyInfo.code).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 10, right: 10, top: 8, bottom: 8 }).margin({ right: 4 }).maxLines(1).onClick(() => { this.currency = currencyInfo.code; }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }
-            }
+            TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.amountText = value; })
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => {
+                Text(currencyInfo.code).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.currency = currencyInfo.code; });
+              }, (currencyInfo: CurrencyInfo) => currencyInfo.code)
+            }.width('100%').margin({ top: 6 })
             this.sectionTitle('周期')
             Row({ space: 8 }) {
               TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })

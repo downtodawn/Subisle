@@ -55,11 +55,15 @@ export class Billing {
     return Billing.upcoming(sub, from, to).reduce((sum: number, date: LocalDateLite) => sum + Billing.amountOn(sub, date), 0);
   }
   static yearlyCost(sub: SubscriptionItem): number {
-    return sub.amount * Billing.YEAR_DAYS / (sub.cycleCount * Billing.approxDays(sub.cycleUnit));
+    const count = sub.cycleCount > 0 ? sub.cycleCount : 1;
+    const days = Billing.approxDays(sub.cycleUnit);
+    if (days <= 0) return 0;
+    return sub.amount * Billing.YEAR_DAYS / (count * days);
   }
   static periodCost(sub: SubscriptionItem, period: SummaryPeriod): number {
-    const yearly = sub.cycleUnit === 'MONTH' ? sub.amount * 12 / sub.cycleCount :
-      (sub.cycleUnit === 'YEAR' ? sub.amount / sub.cycleCount : Billing.yearlyCost(sub));
+    const count = sub.cycleCount > 0 ? sub.cycleCount : 1;
+    const yearly = sub.cycleUnit === 'MONTH' ? sub.amount * 12 / count :
+      (sub.cycleUnit === 'YEAR' ? sub.amount / count : Billing.yearlyCost(sub));
     if (period === 'YEAR') return yearly;
     return period === 'MONTH' ? yearly / 12 : yearly * 7 / Billing.YEAR_DAYS;
   }

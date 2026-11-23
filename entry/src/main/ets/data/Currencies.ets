@@ -17,11 +17,15 @@ export function formatAmount(value: number, code: string): string {
   const info = CURRENCIES.find((item: CurrencyInfo) => item.code === code);
   const decimals = info === undefined ? 2 : info.decimals;
   const symbol = info === undefined ? code : info.symbol;
-  const parts = value.toFixed(decimals).split('.');
+  // 防御：NaN / Infinity / 超大数（数据异常时不要显示天文数字）
+  if (!Number.isFinite(value)) return `${symbol}0`;
+  if (Math.abs(value) >= 1e13) return `${symbol}--`;
+  const sign = value < 0 ? '-' : '';
+  const parts = Math.abs(value).toFixed(decimals).split('.');
   const integer = parts[0] === undefined ? '0' : parts[0];
   const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const fraction = parts.length > 1 ? `.${parts[1]}` : '';
-  return `${symbol}${grouped}${fraction}`;
+  return `${sign}${symbol}${grouped}${fraction}`;
 }
 export function currencyName(code: string): string {
   const info = CURRENCIES.find((item: CurrencyInfo) => item.code === code);

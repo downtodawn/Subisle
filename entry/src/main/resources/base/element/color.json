@@ -1,12 +1,12 @@
-﻿{
+{
   "color": [
     {
       "name": "start_window_background",
-      "value": "#F3F4F6"
+      "value": "#F5F6F8"
     },
     {
       "name": "text_primary",
-      "value": "#111827"
+      "value": "#0F1115"
     },
     {
       "name": "text_secondary",
@@ -14,7 +14,7 @@
     },
     {
       "name": "bg_page",
-      "value": "#F3F4F6"
+      "value": "#F5F6F8"
     },
     {
       "name": "bg_card",
@@ -42,5 +42,3 @@
     }
   ]
 }
-
-
