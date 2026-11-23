@@ -454,3 +454,40 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - d9dc27f: 编辑页标题左对齐
 - （Row 对齐 + 设置/统计页标题）
 
+## 2026-11-24 02:00-02:09 第 4 轮自动任务
+
+### ✅ 修复 1：深色模式严重 bug（🔴 最关键）
+
+**现象**：切到深色后，首页「我的订阅」标题几乎看不见，背景还是浅色
+
+**原因**：
+- Index.ets:140/158 背景硬编码 `#F3F4F6`（浅灰）
+- Index.ets:104 标题硬编码 `#111827`（深灰）
+- 主题切成深色后 text_primary 变白色，但背景还是浅灰 → **白字浅底**
+
+**修法**：全部改用主题色资源
+- 背景 `#F3F4F6` → `$r('app.color.bg_page')`
+- 文字 `#111827` → `$r('app.color.text_primary')`
+- 文字 `#6B7280` → `$r('app.color.text_secondary')`
+- 卡片 `#D9FFFFFF` → `$r('app.color.bg_card')`
+- 涉及 Index.ets（7 处）+ SubscriptionCard.ets（5 处）+ SummaryHeader.ets（5 处）
+
+**验证**：截图 49/50/51/52（深色修复前后 + 浅色回归）✅
+
+### ✅ 修复 2：货币选择弹窗被裁切（🔴 功能受损）
+
+**现象**：点汇率按钮，弹窗只显示 4 个币种（CNY/HKD/TWD/JPY），SGD/USD 和「取消」看不到
+
+**原因**：弹窗在 SummaryHeader 内部，外层容器 `.height(240)` 导致弹窗高度被限制在 240px
+
+**修法**：改用 `bindContentCover` 全屏模态 + `maxWidth: 600` 平板适配
+
+**验证**：截图 54/55（6 币种全显 + 取消按钮可见）✅
+
+### 本轮 commits
+- 375737a: 深色模式修复
+- e8dac53: 货币弹窗主题色
+- （bindContentCover 改造）
+
+**踩坑**：删除 ArkUI 代码块时容易留下多余的 `}`，编译报 "Cannot find name 'layoutWeight'" 就是这个原因
+
