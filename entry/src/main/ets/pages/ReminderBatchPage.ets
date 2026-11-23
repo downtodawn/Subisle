@@ -76,7 +76,7 @@ struct ReminderBatchPage {
                 Text(item.name).fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
                 Text(item.remindEnabled ? `提醒已开启 · 提前 ${item.remindDaysBefore} 天` : '提醒已关闭')
                   .fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
-              }.layoutWeight(1)
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
             }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10).onClick(() => this.toggleSelected(item.id))
           }, (item: SubscriptionItem) => `${item.id}`)
         }.width('100%')
