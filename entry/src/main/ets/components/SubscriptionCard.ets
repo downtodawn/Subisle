@@ -29,7 +29,7 @@ export struct SubscriptionCard {
           Text(Billing.cycleText(this.item)).fontSize(11).fontColor('#6B7280').maxLines(1);
           Button('⋯').height(27).fontSize(16).fontColor('#111827').backgroundColor('#F3F4F6').onClick(() => { this.showActions = !this.showActions; });
         }.alignItems(HorizontalAlign.End);
-      }.width('100%').padding(14).backgroundColor('#FFFFFF').borderRadius(16).onClick(() => this.onOpen(this.item.id));
+      }.width('100%').padding(14).backgroundColor('#FFFFFFCC').borderRadius(16).onClick(() => this.onOpen(this.item.id));
       if (this.showActions) {
         Row({ space: 6 }) {
           if (!this.item.autoRenew) Button('已付款').fontSize(11).fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => { this.showActions = false; this.onConfirmPaid(this.item.id); });

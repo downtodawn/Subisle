@@ -11,6 +11,8 @@ export class BackupPayload {
 
 /** 将订阅数据导出为 JSON 文件，并支持从备份覆盖订阅列表。 */
 export class BackupManager {
+  private static readonly VALID_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行', '梯子', '其他'];
+  private static readonly VALID_PAY_METHODS: string[] = ['微信', '支付宝', '银行卡', 'Google Play', '其他'];
   static async export(context: common.UIAbilityContext): Promise<string> {
     const payload = new BackupPayload();
     payload.subscriptions = await SubscriptionDao.getAll(context);
@@ -36,6 +38,8 @@ export class BackupManager {
     await store.executeSql('DELETE FROM subscriptions;');
     for (const item of payload.subscriptions) {
       item.id = 0;
+      if (!BackupManager.VALID_CATEGORIES.includes(item.category)) item.category = '其他';
+      if (!BackupManager.VALID_PAY_METHODS.includes(item.payMethod)) item.payMethod = '其他';
       await SubscriptionDao.insert(context, item);
     }
   }

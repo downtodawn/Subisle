@@ -3,16 +3,13 @@ import { AppStore } from '../state/AppStore';
 import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
 import { LocalDateLite } from '../utils/LocalDateLite';
-import { RateTable } from '../data/RatesManager';
+import { RateTable, RatesManager } from '../data/RatesManager';
 import { PaymentDao } from '../data/dao/PaymentDao';
 import { PaymentItem } from '../data/models/PaymentItem';
 import { formatAmount } from '../data/Currencies';
 
 function statsRates(): RateTable {
-  const rates = new RateTable();
-  rates.rates.set('USD', 1); rates.rates.set('CNY', 7.2); rates.rates.set('HKD', 7.8);
-  rates.rates.set('EUR', 0.92); rates.rates.set('JPY', 150);
-  return rates;
+  return RatesManager.getInstance().current;
 }
 
 @Entry

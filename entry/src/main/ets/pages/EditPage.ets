@@ -49,7 +49,8 @@ struct EditPage {
       this.item = found;
       this.name = found.name; this.amountText = `${found.amount}`; this.currency = found.currency;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
-      this.category = found.category; this.payMethod = found.payMethod;
+      this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
+      this.payMethod = ['微信', '支付宝', '银行卡', 'Google Play', '其他'].includes(found.payMethod) ? found.payMethod : '其他';
       this.iconValue = found.iconValue; this.iconColor = `#${(found.color >>> 0).toString(16).slice(2)}`;
       this.presetKey = found.presetKey === null ? '' : found.presetKey;
       this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;

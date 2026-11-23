@@ -17,8 +17,12 @@ export class RatesManager {
   static readonly API: string = 'https://open.er-api.com/v6/latest/USD';
   static readonly STALE_MS: number = 24 * 60 * 60 * 1000;
   private table: RateTable = RatesManager.fallbackTable();
+  private static instance: RatesManager = new RatesManager();
+
+  static getInstance(): RatesManager { return RatesManager.instance; }
 
   get current(): RateTable { return this.table; }
+  get updatedAt(): number { return this.table.updatedAt; }
   get isStale(): boolean { return Date.now() - this.table.updatedAt > RatesManager.STALE_MS; }
 
   async refresh(): Promise<RateTable> {
@@ -48,6 +52,7 @@ export class RatesManager {
     const table = new RateTable();
     table.rates.set('USD', 1); table.rates.set('CNY', 7.2); table.rates.set('HKD', 7.8);
     table.rates.set('TWD', 32); table.rates.set('JPY', 150); table.rates.set('SGD', 1.35); table.updatedAt = 0;
+    table.rates.set('EUR', 0.92);
     return table;
   }
 }

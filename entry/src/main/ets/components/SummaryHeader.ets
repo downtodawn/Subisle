@@ -1,7 +1,7 @@
 ﻿import { SummaryPeriod } from '../data/SettingsManager';
 import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
-import { RateTable } from '../data/RatesManager';
+import { RateTable, RatesManager } from '../data/RatesManager';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo, currencyName, formatAmount } from '../data/Currencies';
 
@@ -16,10 +16,7 @@ export struct SummaryHeader {
   @Local currencyOpen: boolean = false;
 
   private rates(): RateTable {
-    const table = new RateTable();
-    table.rates.set('USD', 1); table.rates.set('CNY', 7.2); table.rates.set('HKD', 7.8);
-    table.rates.set('TWD', 32); table.rates.set('JPY', 150); table.rates.set('SGD', 1.35);
-    return table;
+    return RatesManager.getInstance().current;
   }
   private total(): number {
     const rates = this.rates();

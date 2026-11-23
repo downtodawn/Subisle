@@ -4,6 +4,8 @@ import { AppSettings, SettingsManager, ThemeMode } from '../data/SettingsManager
 import { BackupManager } from '../data/BackupManager';
 import { DatabaseHelper } from '../data/DatabaseHelper';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
+import { RatesManager } from '../data/RatesManager';
+import { notificationManager } from '@kit.NotificationKit';
 
 @Entry
 @ComponentV2
@@ -14,15 +16,41 @@ struct SettingsPage {
   @Local theme: ThemeMode = 'SYSTEM';
   @Local status: string = '';
   @Local importPath: string = '';
+  @Local rateUpdatedAt: number = 0;
+  @Local rateLoading: boolean = false;
+  @Local notificationEnabled: boolean = false;
   private manager: SettingsManager | null = null;
 
-  aboutToAppear(): void { this.load(); }
+  aboutToAppear(): void { this.load(); this.loadNotificationState(); }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private async load(): Promise<void> {
     this.manager = await SettingsManager.create(this.context());
     const value: AppSettings = await this.manager.get();
     this.currency = value.displayCurrency; this.hourText = `${value.notifyHour}`;
     this.minuteText = `${value.notifyMinute}`; this.theme = value.theme;
+    this.rateUpdatedAt = RatesManager.getInstance().updatedAt;
+  }
+  private async loadNotificationState(): Promise<void> {
+    try { this.notificationEnabled = await notificationManager.isNotificationEnabled(); }
+    catch (_error) { this.notificationEnabled = false; }
+  }
+  private async enableNotifications(): Promise<void> {
+    try {
+      await notificationManager.requestEnableNotification(this.context());
+      await this.loadNotificationState();
+    } catch (_error) { this.notificationEnabled = false; }
+  }
+  private async refreshRates(): Promise<void> {
+    if (this.rateLoading) return;
+    this.rateLoading = true;
+    try { const table = await RatesManager.getInstance().refresh(); this.rateUpdatedAt = table.updatedAt; }
+    catch (_error) { this.status = '汇率更新失败，请检查网络'; }
+    finally { this.rateLoading = false; }
+  }
+  private rateTimeText(): string {
+    if (this.rateUpdatedAt <= 0) return '内置参考汇率';
+    const date = new Date(this.rateUpdatedAt);
+    return `更新于 ${date.getMonth() + 1}月${date.getDate()}日 ${`${date.getHours()}`.padStart(2, '0')}:${`${date.getMinutes()}`.padStart(2, '0')}`;
   }
   private async saveCurrency(value: string): Promise<void> {
     if (this.manager !== null) { await this.manager.setCurrency(value); this.currency = value; }
@@ -75,6 +103,17 @@ struct SettingsPage {
         Text(':').fontColor($r('app.color.text_primary')).maxLines(1)
         TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
       }
+      Text('提醒').fontColor($r('app.color.text_primary')).maxLines(1)
+      Row() {
+        Text('系统通知权限').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+        Text(this.notificationEnabled ? '已开启' : '未开启').fontColor(this.notificationEnabled ? '#16A34A' : '#B91C1C').maxLines(1)
+        if (!this.notificationEnabled) Button('去开启').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.enableNotifications())
+      }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10).onClick(() => this.enableNotifications())
+      Text('汇率更新').fontColor($r('app.color.text_primary')).maxLines(1)
+      Row() {
+        Text(this.rateTimeText()).fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1)
+        Button(this.rateLoading ? '更新中…' : '立即更新汇率').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).enabled(!this.rateLoading).onClick(() => this.refreshRates())
+      }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10)
       Text('主题').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 0 }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontColor(this.theme === opt.v ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding(9).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
