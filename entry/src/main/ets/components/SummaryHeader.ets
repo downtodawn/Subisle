@@ -100,15 +100,15 @@ export struct SummaryHeader {
       if (this.currencyOpen) {
         Column() {
           Column({ space: 8 }) {
-            Text('选择币种').fontSize(17).fontWeight(FontWeight.Bold).fontColor('#111827').maxLines(1);
+            Text('选择币种').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
             ForEach(CURRENCIES, (item: CurrencyInfo) => {
               Row() {
-                Text(`${item.code} · ${item.name}`).fontSize(15).fontColor('#111827').layoutWeight(1).maxLines(1);
-                Text(item.code === this.currency ? '✓' : '').fontSize(15).fontColor('#4F46E5').maxLines(1);
+                Text(`${item.code} · ${item.name}`).fontSize(15).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
+                Text(item.code === this.currency ? '✓' : '').fontSize(15).fontColor($r('app.color.accent')).maxLines(1);
               }.width('100%').padding(10).onClick(() => { this.onCurrencyChange(item.code); this.currencyOpen = false; });
             }, (item: CurrencyInfo) => item.code);
-            Text('取消').fontSize(14).fontColor('#4F46E5').textAlign(TextAlign.End).width('100%').padding(8).onClick(() => { this.currencyOpen = false; });
-          }.width('88%').padding(18).backgroundColor('#FFFFFF').borderRadius(18);
+            Text('取消').fontSize(14).fontColor($r('app.color.accent')).textAlign(TextAlign.End).width('100%').padding(8).onClick(() => { this.currencyOpen = false; });
+          }.width('88%').padding(18).backgroundColor($r('app.color.bg_card')).borderRadius(18);
         }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#66000000').position({ x: 0, y: 0 });
       }
     }
