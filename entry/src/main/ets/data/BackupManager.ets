@@ -17,9 +17,12 @@ export class BackupManager {
   static async export(context: common.UIAbilityContext): Promise<string> {
     const payload = new BackupPayload();
     payload.subscriptions = await SubscriptionDao.getAll(context);
+    // 关键：@ObservedV2 类序列化时字段名会被加上 __ob_ 前缀（如 __ob_name）
+    // 用字符串替换去掉前缀，保证导出格式是标准的 name/amount/...（兼容自己导入和安卓原版）
+    const body = JSON.stringify(payload).replace(/__ob_/g, '');
     const path = `${context.filesDir}/subnook-backup-${Date.now()}.json`;
     const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY);
-    try { fs.writeSync(file.fd, JSON.stringify(payload)); } finally { fs.closeSync(file); }
+    try { fs.writeSync(file.fd, body); } finally { fs.closeSync(file); }
     console.info(`备份文件：${path}`);
     return path;
   }
