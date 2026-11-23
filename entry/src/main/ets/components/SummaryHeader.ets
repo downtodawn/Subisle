@@ -26,6 +26,6 @@ export struct SummaryHeader {
         Button('年').fontColor(this.period === 'YEAR' ? '#FFFFFF' : '#374151').backgroundColor(this.period === 'YEAR' ? '#0F766E' : '#F3F4F6').onClick(() => this.onPeriodChange('YEAR'))
       }
     }
-    .width('100%').alignItems(HorizontalAlign.Start).padding(20).backgroundColor('#FFFFFF').borderRadius(20)
+    .width('100%').alignItems(HorizontalAlign.Start).padding(20).backgroundColor($r('app.color.bg_card')).borderRadius(20)
   }
 }

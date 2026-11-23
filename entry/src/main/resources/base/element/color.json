@@ -27,6 +27,18 @@
     {
       "name": "text_on_accent",
       "value": "#FFFFFF"
+    },
+    {
+      "name": "accent_info",
+      "value": "#2563EB"
+    },
+    {
+      "name": "accent_danger",
+      "value": "#B91C1C"
+    },
+    {
+      "name": "danger_bg",
+      "value": "#FEE2E2"
     }
   ]
 }

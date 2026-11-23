@@ -53,8 +53,8 @@ struct SettingsPage {
       Row({ space: 8 }) { this.themeChoice('SYSTEM', '跟随系统'); this.themeChoice('LIGHT', '浅色'); this.themeChoice('DARK', '深色'); }
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
       TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
-      Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor('#2563EB').width('100%').onClick(() => this.importBackup())
-      Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor('#B91C1C').width('100%').onClick(() => this.clearData())
+      Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
+      Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => this.clearData())
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
     }.width('100%').height('100%').padding({ top: 40, bottom: 36, left: 20, right: 20 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }

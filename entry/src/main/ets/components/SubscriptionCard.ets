@@ -45,7 +45,7 @@ export struct SubscriptionCard {
           .onClick(() => { this.showActions = false; this.onSkip(this.item.id); })
         Button('撤销付款').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page'))
           .onClick(() => { this.showActions = false; this.onUndo(this.item.id); })
-        Button('删除').fontSize(11).fontColor('#DC2626').backgroundColor('#FEE2E2')
+        Button('删除').fontSize(11).fontColor($r('app.color.accent_danger')).backgroundColor($r('app.color.danger_bg'))
           .onClick(() => { this.showActions = false; this.onDelete(this.item.id); })
       }.width('100%')
     }

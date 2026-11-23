@@ -13,6 +13,15 @@ struct StatsPage {
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   @Local period: SummaryPeriod = 'MONTH';
+
+  /** period 变化时重绘两个图表（Canvas 的 onReady 只在首次渲染触发） */
+  @Monitor('period')
+  onPeriodChanged(): void {
+    setTimeout(() => {
+      this.drawCategory();
+      this.drawTrend();
+    }, 60);
+  }
   private palette: string[] = ['#0F9D8A', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6', '#8B5CF6', '#EF4444', '#64748B'];
   private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active); }
   private categories(): string[] {
@@ -58,7 +67,7 @@ struct StatsPage {
   private monthLabel(offset: number): string {
     const today = LocalDateLite.today();
     const d = new LocalDateLite(today.year, today.month, 1).plusMonthsWithAnchor(offset - 5, 1);
-    return `${d.month}?`;
+    return `${d.month}月`;
   }
   private drawTrend(): void {
     const values = this.trendValues();
@@ -72,16 +81,16 @@ struct StatsPage {
   }
   build() {
     Column({ space: 10 }) {
-      Row() { Text('Statistics').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('Back').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
+      Row() { Text('统计').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
       Row({ space: 12 }) {
-        Text(this.period === 'MONTH' ? 'Month' : 'Year').fontColor($r('app.color.accent')).onClick(() => { this.period = this.period === 'MONTH' ? 'YEAR' : 'MONTH'; }).maxLines(1)
-        Text(`${this.period === 'MONTH' ? 'Month' : 'Year'} spending  ${this.totalCost().toFixed(2)}`).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
-        Text(`${this.activeSubs().length} subscriptions`).fontColor($r('app.color.text_secondary')).maxLines(1)
+        Text(this.period === 'MONTH' ? '月' : '年').fontColor($r('app.color.accent')).onClick(() => { this.period = this.period === 'MONTH' ? 'YEAR' : 'MONTH'; }).maxLines(1)
+        Text(`${this.period === 'MONTH' ? '本月' : '本年'}支出  ¥${this.totalCost().toFixed(2)}`).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+        Text(`${this.activeSubs().length} 个订阅`).fontColor($r('app.color.text_secondary')).maxLines(1)
       }
       if (this.activeSubs().length === 0) {
-        Text('No subscriptions yet. Add one to see statistics.').fontColor($r('app.color.text_secondary')).maxLines(2).padding(20)
+        Text('还没有订阅，添加后可以看统计').fontColor($r('app.color.text_secondary')).maxLines(2).padding(20)
       } else {
-        Text(`${this.period === 'MONTH' ? 'Month' : 'Year'} category spending`).fontColor($r('app.color.text_primary')).maxLines(1)
+        Text(`${this.period === 'MONTH' ? '本月' : '本年'}分类占比`).fontColor($r('app.color.text_primary')).maxLines(1)
         Canvas(this.categoryCanvas).width('100%').height(190).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawCategory())
         ForEach(this.categories(), (name: string, index: number) => {
           Row({ space: 8 }) {
@@ -90,7 +99,7 @@ struct StatsPage {
             Text(this.categoryCost(name).toFixed(2)).fontColor($r('app.color.text_secondary')).maxLines(1)
           }
         }, (name: string) => name)
-        Text('Actual charges in the last six months').fontColor($r('app.color.text_primary')).maxLines(1)
+        Text('近六个月实际扣款').fontColor($r('app.color.text_primary')).maxLines(1)
         Canvas(this.trendCanvas).width('100%').height(150).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawTrend())
         Row() { ForEach([0, 1, 2, 3, 4, 5], (i: number) => { Text(this.monthLabel(i)).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1); }, (i: number) => `${i}`) }
       }
