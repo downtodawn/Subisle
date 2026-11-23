@@ -227,3 +227,27 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 2. 🟢 设计图标 Tab「敬请期待」
 3. 🟢 App 图标默认蓝色
 
+## 2026-11-24 00:00-00:55 自动任务（第 2 轮）
+
+### 完成：修复 3 个真机发现的 bug
+
+1. **三项指标全 0**（🔴 严重）
+   - 原因：`@Builder private metric(label, value)` 是值传递，items 更新后不重绘
+   - 修法：内联三份 Column（不用 @Builder）
+   - 验证：未来30天 0 / 全年预计 3588 / 订阅数 1 ✅
+
+2. **保存订阅后首页不刷新**（🔴 严重）
+   - 原因：EditPage 保存后只写数据库，没通知 AppStore
+   - 修法：EditPage 保存后调 `AppStore.getInstance().reloadAll()`
+   - 备注：Index 加的 onPageShow 在 V2 组件里不生效，所以改在 EditPage 里刷新
+
+3. **图标弹窗分组标题乱码**（🟡）
+   - 原因：`PRESET_CATEGORIES` 的中文被损坏成 `??`
+   - 修法：恢复正确中文
+
+### 验证方法（新增能力）
+· hdc 文字输入：`hdc shell uitest uiInput inputText <x> <y> <text>`
+· 数据库直查：`hdc shell sqlite3 /data/app/el2/100/database/com.subnook.harmony/rdb/subnook.db 'SELECT ...'`
+
+**commit**: (待填)
+
