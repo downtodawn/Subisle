@@ -7,6 +7,8 @@ import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 
+const PRESET_CATEGORIES: string[] = ['AI', '??', '??', '???', '??', '??', '??', '??', '??/??'];
+
 @Entry
 @ComponentV2
 struct EditPage {
@@ -78,6 +80,14 @@ struct EditPage {
   @Builder
   private sectionTitle(title: string) {
     Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).margin({ top: 12, bottom: 6 });
+  }
+
+  @Builder
+  private presetTile(preset: PresetApp) {
+    Column({ space: 4 }) {
+      Text(preset.short).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(48).height(48).textAlign(TextAlign.Center).borderRadius(12).backgroundColor(preset.color)
+      Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(2).width(70).textAlign(TextAlign.Center)
+    }.width('25%').padding({ top: 6, bottom: 6 }).onClick(() => { this.name = preset.name; this.category = preset.category; this.iconColor = preset.color; this.iconValue = preset.short; this.presetKey = preset.key; this.iconPickerOpen = false; })
   }
 
   /** 计算当前应显示的扣款日（优先用户选的，否则按周期推算） */
@@ -232,14 +242,24 @@ struct EditPage {
               TextInput({ text: this.iconSearch, placeholder: '搜索品牌' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onChange((value: string) => { this.iconSearch = value; })
               Scroll() {
                 Column() {
-                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-                  ForEach(PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())), (preset: PresetApp) => {
-                    Column({ space: 4 }) {
-                      Text(preset.short).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(48).height(48).textAlign(TextAlign.Center).borderRadius(12).backgroundColor(preset.color)
-                      Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(2).width(70).textAlign(TextAlign.Center)
-                    }.width('25%').padding({ top: 6, bottom: 6 }).onClick(() => { this.name = preset.name; this.category = preset.category; this.iconColor = preset.color; this.iconValue = preset.short; this.presetKey = preset.key; this.iconPickerOpen = false; })
-                  }, (preset: PresetApp) => preset.key)
-                }.width('100%')
+                  if (this.iconSearch.trim().length > 0) {
+                    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                      ForEach(PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())), (preset: PresetApp) => {
+                        this.presetTile(preset)
+                      }, (preset: PresetApp) => preset.key)
+                    }.width('100%')
+                  } else {
+                    ForEach(PRESET_CATEGORIES, (groupName: string) => {
+                      Column() {
+                        Text(groupName).fontSize(12).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_secondary')).width('100%').margin({ top: 8, bottom: 4 })
+                        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                          ForEach(PRESET_APPS.filter((preset: PresetApp) => preset.category === groupName), (preset: PresetApp) => {
+                            this.presetTile(preset)
+                          }, (preset: PresetApp) => preset.key)
+                        }.width('100%')
+                      }.width('100%')
+                    }, (groupName: string) => groupName)
+                  }
                 if (this.iconSearch.trim().length > 0 && PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
                   Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = false; })
                 }
