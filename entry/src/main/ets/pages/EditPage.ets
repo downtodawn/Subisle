@@ -115,7 +115,7 @@ struct EditPage {
     this.item.nextBillingDay = next.toEpochDay();
     this.item.category = this.category; this.item.payMethod = this.payMethod;
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
-    this.item.remindDaysBefore = Math.max(0, Number(this.remindDaysText) || 0);
+    this.item.remindDaysBefore = Math.min(30, Math.max(0, Number(this.remindDaysText) || 0));
     this.item.syncToCalendar = this.syncToCalendar;
     this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
     try {

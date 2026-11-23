@@ -23,6 +23,16 @@ struct ReminderBatchPage {
   }
   private selectAll(): void { this.selectedIds = this.items.map((item: SubscriptionItem) => item.id); }
   private selectNone(): void { this.selectedIds = []; }
+  private openPanel(): void {
+    if (this.selectedIds.length === 0) return;
+    const first = this.items.find((item: SubscriptionItem) => item.id === this.selectedIds[0]);
+    if (first !== undefined) {
+      this.remindEnabled = first.remindEnabled;
+      this.remindDaysText = `${first.remindDaysBefore}`;
+      this.syncToCalendar = first.syncToCalendar;
+    }
+    this.panelOpen = true;
+  }
   private async applyChanges(): Promise<void> {
     if (this.selectedIds.length === 0 || this.busy) return;
     this.busy = true;
@@ -32,7 +42,7 @@ struct ReminderBatchPage {
         if (found === null) continue;
         const item = found.clone();
         item.remindEnabled = this.remindEnabled;
-        item.remindDaysBefore = Math.max(0, Number(this.remindDaysText) || 0);
+        item.remindDaysBefore = Math.min(30, Math.max(0, Number(this.remindDaysText) || 0));
         item.syncToCalendar = this.syncToCalendar;
         try {
           if (item.syncToCalendar) {
@@ -58,7 +68,7 @@ struct ReminderBatchPage {
         Text('取消').fontSize(15).fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back())
         Text('提醒批量管理').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1)
         Text('下一步').fontSize(15).fontColor(this.selectedIds.length > 0 ? $r('app.color.accent') : $r('app.color.text_secondary'))
-          .maxLines(1).onClick(() => { if (this.selectedIds.length > 0) this.panelOpen = true; })
+          .maxLines(1).onClick(() => this.openPanel())
       }.width('100%')
       Row({ space: 12 }) {
         Text('全选').fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.selectAll())
