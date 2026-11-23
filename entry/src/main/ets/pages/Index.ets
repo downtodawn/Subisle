@@ -34,6 +34,12 @@ struct Index {
     this.store.init(context);
     this.loadSort();
   }
+  onPageShow(): void {
+    // 从编辑页/其他页面返回时，重新加载数据（修复新增订阅后首页指标仍为 0 的问题）
+    this.store.reloadAll().catch((error: BusinessError) => {
+      console.error('reload failed:', JSON.stringify(error));
+    });
+  }
   private async loadSort(): Promise<void> {
     this.settings = await SettingsManager.create(this.context());
     this.sortOrder = (await this.settings.get()).sort;

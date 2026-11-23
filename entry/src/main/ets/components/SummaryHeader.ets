@@ -1,4 +1,4 @@
-﻿import { SummaryPeriod } from '../data/SettingsManager';
+import { SummaryPeriod } from '../data/SettingsManager';
 import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
 import { RateTable, RatesManager } from '../data/RatesManager';
@@ -79,9 +79,19 @@ export struct SummaryHeader {
         }, (item: SubscriptionItem) => `${item.id}`);
       }.width('100%')
       Row({ space: 5 }) {
-        this.metric('未来30天', formatAmount(this.future30(), 'CNY'));
-        this.metric('全年预计', formatAmount(this.yearly(), 'CNY'));
-        this.metric('订阅数', this.installmentCount() > 0 ? `${this.subscriptionsCount()}+${this.installmentCount()}` : `${this.subscriptionsCount()}`);
+        Column({ space: 3 }) {
+          Text('未来30天').fontSize(10).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
+          Text(formatAmount(this.future30(), 'CNY')).fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+        Column({ space: 3 }) {
+          Text('全年预计').fontSize(10).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
+          Text(formatAmount(this.yearly(), 'CNY')).fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+        Column({ space: 3 }) {
+          Text('订阅数').fontSize(10).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
+          Text(this.installmentCount() > 0 ? `${this.subscriptionsCount()}+${this.installmentCount()}` : `${this.subscriptionsCount()}`)
+            .fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
       }.width('100%')
       Row() {
         Text('内置参考汇率').fontSize(9).fontColor('#FFFFFF').opacity(0.55).layoutWeight(1).maxLines(1);

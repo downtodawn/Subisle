@@ -6,8 +6,9 @@ import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
+import { AppStore } from '../state/AppStore';
 
-const PRESET_CATEGORIES: string[] = ['AI', '??', '??', '???', '??', '??', '??', '??', '??/??'];
+const PRESET_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行'];
 
 @Entry
 @ComponentV2
@@ -134,6 +135,8 @@ struct EditPage {
       }
       if (this.editId > 0) await SubscriptionDao.update(this.context(), this.item);
       else await SubscriptionDao.insert(this.context(), this.item);
+      // 关键：保存后刷新全局 store，否则首页的三项指标还是旧值
+      await AppStore.getInstance().reloadAll();
       router.back();
     } catch (e) {
       console.error('保存订阅失败:', JSON.stringify(e));
