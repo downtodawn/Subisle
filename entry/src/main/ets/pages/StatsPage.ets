@@ -6,6 +6,7 @@ import { LocalDateLite } from '../utils/LocalDateLite';
 import { RateTable } from '../data/RatesManager';
 import { PaymentDao } from '../data/dao/PaymentDao';
 import { PaymentItem } from '../data/models/PaymentItem';
+import { formatAmount } from '../data/Currencies';
 
 function statsRates(): RateTable {
   const rates = new RateTable();
@@ -65,7 +66,9 @@ struct StatsPage {
     return this.store.subs.find((s: SubscriptionItem) => s.id === item.subscriptionId);
   }
   private predictedOn(date: LocalDateLite): SubscriptionItem[] {
-    return this.activeSubs().filter((sub: SubscriptionItem) => Billing.occurrences(sub, date, date).length > 0);
+    const epoch = date.toEpochDay();
+    return this.activeSubs().filter((sub: SubscriptionItem) =>
+      epoch >= sub.nextBillingDay && Billing.occurrences(sub, date, date).length > 0);
   }
   private dailyAmount(day: number): number {
     if (day <= 0) return 0;
@@ -93,7 +96,7 @@ struct StatsPage {
     return this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
       sum + rates.convert(Billing.periodCost(sub, 'MONTH'), sub.currency, 'CNY'), 0);
   }
-  private money(value: number): string { return `¥${value.toFixed(2)}`; }
+  private money(value: number): string { return formatAmount(value, 'CNY'); }
   private compact(value: number): string {
     if (value < 1000) return `${Math.round(value)}`;
     if (value < 10000) return `${(value / 1000).toFixed(1)}k`;
