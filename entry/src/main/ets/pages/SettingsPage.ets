@@ -8,9 +8,8 @@ import { RatesManager } from '../data/RatesManager';
 import { notificationManager } from '@kit.NotificationKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 
-@Entry
 @ComponentV2
-struct SettingsPage {
+export struct SettingsPage {
   @Local currency: string = 'CNY';
   @Local hourText: string = '9';
   @Local minuteText: string = '0';
@@ -107,7 +106,7 @@ struct SettingsPage {
   build() {
     Scroll() {
     Column({ space: 14 }) {
-      Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
+      Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
       Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
       Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
       Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)

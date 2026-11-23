@@ -52,7 +52,7 @@ export struct SummaryHeader {
           Text('周期支出').fontSize(13).fontColor('#FFFFFF').opacity(0.8).maxLines(1);
           Text(formatAmount(this.total(), this.currency)).fontSize(30).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Button(`${this.currency} · ${currencyName(this.currency)} ▾`).fontSize(11).fontColor('#FFFFFF').backgroundColor('#FFFFFF').opacity(0.2)
+        Button(`${this.currency} · ${currencyName(this.currency)} ▾`).fontSize(11).fontColor('#FFFFFF').backgroundColor('#33FFFFFF')
           .borderRadius(16).onClick(() => { this.currencyOpen = true; });
       }.width('100%').alignItems(VerticalAlign.Top)
       Row({ space: 5 }) {

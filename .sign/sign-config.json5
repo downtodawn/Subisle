@@ -1,0 +1,17 @@
+{
+  "signingConfigs": [
+    {
+      "name": "default",
+      "type": "HarmonyOS",
+      "material": {
+        "certpath": "C:\\Users\\1\\.ohos\\config\\default_SubnookHarmony_nu79kmc8z9taKLxuAOhCjtUR83XBT9lNvoeuQvwW4OI=.cer",
+        "keyAlias": "debugKey",
+        "keyPassword": "00000019B9811B0376B805358375A55AB1A2A1F9E6B13E8797AF803A0B75F9EBBB39DFD4BFF4F61A4C",
+        "profile": "C:\\Users\\1\\.ohos\\config\\default_SubnookHarmony_nu79kmc8z9taKLxuAOhCjtUR83XBT9lNvoeuQvwW4OI=.p7b",
+        "signAlg": "SHA256withECDSA",
+        "storeFile": "C:\\Users\\1\\.ohos\\config\\default_SubnookHarmony_nu79kmc8z9taKLxuAOhCjtUR83XBT9lNvoeuQvwW4OI=.p12",
+        "storePassword": "00000019368757977E6BD6F91DC55E3E92AF3671EF63663DCBD23C2551BBA7052D1F228099B79AD35B"
+      }
+    }
+  ]
+}

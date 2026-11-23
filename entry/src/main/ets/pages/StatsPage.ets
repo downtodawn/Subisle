@@ -12,9 +12,8 @@ function statsRates(): RateTable {
   return RatesManager.getInstance().current;
 }
 
-@Entry
 @ComponentV2
-struct StatsPage {
+export struct StatsPage {
   @Local store: AppStore = AppStore.getInstance();
   @Local year: number = LocalDateLite.today().year;
   @Local month: number = LocalDateLite.today().month;
@@ -217,7 +216,7 @@ struct StatsPage {
                   Text(day > 0 && this.dailyAmount(day) > 0 ? this.compact(this.dailyAmount(day)) : '').fontSize(9)
                     .fontColor($r('app.color.accent')).maxLines(1);
                 }.layoutWeight(1).height(43).justifyContent(FlexAlign.Center)
-                  .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? $r('app.color.accent') : $r('app.color.bg_card'))
+                  .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? $r('app.color.accent') : $r('app.color.bg_card')).border({ width: 0.5, color: '#33FFFFFF' })
                   .opacity(day > 0 && this.dailyAmount(day) > 0 ? 0.15 : 1)
                   .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(7)
                   .onClick(() => { if (day > 0) this.selectedDay = day; });

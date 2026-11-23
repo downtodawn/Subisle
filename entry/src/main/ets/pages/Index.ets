@@ -1,4 +1,4 @@
-﻿import router from '@ohos.router';
+import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { AppStore } from '../state/AppStore';
@@ -8,6 +8,8 @@ import { SummaryHeader } from '../components/SummaryHeader';
 import { SubscriptionCard } from '../components/SubscriptionCard';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
 import { RenewalRuntime } from '../service/RenewalRuntime';
+import { StatsPage } from './StatsPage';
+import { SettingsPage } from './SettingsPage';
 
 interface CategoryRouteParams {
   category?: string;
@@ -22,6 +24,8 @@ struct Index {
   @Local filter: string = '全部';
   @Local categoryFilter: string = '';
   private settings: SettingsManager | null = null;
+  @Local currentTab: number = 0;
+  private tabsController: TabsController = new TabsController();
 
   aboutToAppear(): void {
     const params = router.getParams() as CategoryRouteParams;
@@ -76,8 +80,11 @@ struct Index {
     if (changed) await this.store.reloadAll();
   }
   private openTab(url: string): void { router.pushUrl({ url: url }); }
+  private switchTab(index: number): void { this.currentTab = index; this.tabsController.changeIndex(index); }
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
+    Tabs({ index: this.currentTab, controller: this.tabsController }) {
+      TabContent() {
       Scroll() {
         Column({ space: 14 }) {
           Row() {
@@ -119,10 +126,20 @@ struct Index {
           Blank().height(74);
         }.width('100%').padding({ top: 40, left: 18, right: 18, bottom: 8 }).backgroundColor('#F3F4F6');
       }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+      }
+      TabContent() {
+        StatsPage()
+      }
+      TabContent() {
+        SettingsPage()
+      }
+    }.barHeight(0).width('100%').height('100%').onChange((index: number) => { this.currentTab = index; })
       Row({ space: 6 }) {
-        this.tabButton('首页', true, () => {});
-        this.tabButton('统计', false, () => this.openTab('pages/StatsPage'));
-        this.tabButton('设置', false, () => this.openTab('pages/SettingsPage'));
+        ForEach(['首页', '统计', '设置'], (name: string, index: number) => {
+          Text(name).fontSize(13).fontColor(this.currentTab === index ? '#FFFFFF' : '#6B7280').textAlign(TextAlign.Center)
+            .layoutWeight(1).height(42).borderRadius(22).backgroundColor(this.currentTab === index ? '#4F46E5' : '#00FFFFFF')
+            .padding({ top: 12 }).onClick(() => this.switchTab(index));
+        }, (name: string) => name);
       }.width(240).height(56).padding(5).backgroundColor('#D9FFFFFF').backgroundBlurStyle(BlurStyle.Thick).borderRadius(28)
         .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%').backgroundColor('#F3F4F6').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
