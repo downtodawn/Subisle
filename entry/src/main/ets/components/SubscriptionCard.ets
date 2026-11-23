@@ -20,7 +20,7 @@ export struct SubscriptionCard {
       Column({ space: 5 }) {
         Text(this.item.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         Row({ space: 4 }) {
-          Text(`涓嬫鎵ｆ ${LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString()} ·`)
+          Text(`下次扣款 ${LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString()} ·`)
             .fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
           Text(Billing.dueText(Billing.daysUntil(this.item)))
             .fontSize(12).fontColor(this.remainingColor()).maxLines(1)
