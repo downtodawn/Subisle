@@ -7,7 +7,7 @@ import { Balance } from './Balance';
 import { Billing } from './Billing';
 import { Installments, PrepayMode, PrepayResult } from './Installments';
 
-/** 续费逻辑所需的数据操作，由数据层实现，避�?domain 直接依赖 UI �?SQL�?*/
+/** 续费逻辑所需的数据操作，由数据层实现，避免 domain 直接依赖 UI 和 SQL。 */
 export interface RenewalRepository {
   getAll(): Promise<SubscriptionItem[]>;
   get(id: number): Promise<SubscriptionItem | null>;
@@ -18,14 +18,14 @@ export interface RenewalRepository {
   addTopUp(item: TopUpItem): Promise<void>;
 }
 
-/** 通知能力接口�?HarmonyOS 通知层注入�?*/
+/** 通知能力接口，由 HarmonyOS 通知层注入。 */
 export interface RenewalNotifier {
   upcoming(sub: SubscriptionItem, today: LocalDateLite): Promise<void>;
   overdue(sub: SubscriptionItem, today: LocalDateLite): Promise<void>;
   cancel(subscriptionId: number): Promise<void>;
 }
 
-/** 每日续费、手动确认、余额及提前还款业务协调器�?*/
+/** 每日续费、手动确认、余额及提前还款业务协调器。 */
 export class RenewalProcessor {
   private running: boolean = false;
   private repository: RenewalRepository;

@@ -225,7 +225,7 @@ struct EditPage {
             }.width('100%').padding({ top: 8, bottom: 8 })
             TextArea({ text: this.note, placeholder: '可选' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).height(90).onChange((value: string) => { this.note = value; })
           }
-          .width('100%').padding({ left: 16, right: 16, bottom: 24 })
+          .width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ left: 16, right: 16, bottom: 24 })
         }.layoutWeight(1)
       }
       if (this.iconPickerOpen) {

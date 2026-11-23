@@ -124,7 +124,7 @@ struct Index {
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
           }
           Blank().height(74);
-        }.width('100%').padding({ top: 40, left: 18, right: 18, bottom: 8 }).backgroundColor('#F3F4F6');
+        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 8 }).backgroundColor('#F3F4F6');
       }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
       }
       TabContent() {
