@@ -1,4 +1,4 @@
-import router from '@ohos.router';
+﻿import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
@@ -14,6 +14,7 @@ struct Index {
   private store: AppStore = AppStore.getInstance();
   @Local period: SummaryPeriod = 'MONTH';
   @Local sortOrder: SortOrder = 'NEXT_DATE';
+  @Local filter: string = '全部';
   private settings: SettingsManager | null = null;
 
   aboutToAppear(): void {
@@ -21,25 +22,15 @@ struct Index {
     this.store.init(context);
     this.loadSort();
   }
-
-
   private async loadSort(): Promise<void> {
     this.settings = await SettingsManager.create(this.context());
     this.sortOrder = (await this.settings.get()).sort;
   }
-
-  private sortTitle(): string {
-    if (this.sortOrder === 'AMOUNT') return '按金额';
-    if (this.sortOrder === 'NAME') return '按名称';
-    return '按扣款日';
-  }
-
   private async cycleSort(): Promise<void> {
     const next: SortOrder = this.sortOrder === 'NEXT_DATE' ? 'AMOUNT' : (this.sortOrder === 'AMOUNT' ? 'NAME' : 'NEXT_DATE');
     this.sortOrder = next;
     if (this.settings !== null) await this.settings.setSort(next, next !== 'AMOUNT');
   }
-
   private sortedItems(items: SubscriptionItem[]): SubscriptionItem[] {
     const result = [...items];
     result.sort((a: SubscriptionItem, b: SubscriptionItem) => {
@@ -49,85 +40,78 @@ struct Index {
     });
     return result;
   }
-
-  private context(): common.UIAbilityContext {
-    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  private visibleItems(): SubscriptionItem[] {
+    const all = [...this.store.activeSubs, ...this.store.activeInstallments];
+    if (this.filter === '自动') return all.filter((item: SubscriptionItem) => item.autoRenew);
+    if (this.filter === '手动') return all.filter((item: SubscriptionItem) => !item.autoRenew);
+    return all;
   }
-
-  private openEdit(id: number): void {
-    router.pushUrl({ url: 'pages/EditPage', params: { id: id } });
-  }
-
-  private async deleteItem(id: number): Promise<void> {
-    await SubscriptionDao.deleteById(this.context(), id);
-  }
-
+  private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
+  private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
+  private deleteItem(id: number): void { SubscriptionDao.deleteById(this.context(), id); }
   private async confirmPaid(id: number): Promise<void> {
-    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id);
-    await this.store.reloadAll();
+    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id); await this.store.reloadAll();
   }
-
   private async skipCurrent(id: number): Promise<void> {
-    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).skip(id);
-    await this.store.reloadAll();
+    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).skip(id); await this.store.reloadAll();
   }
-
   private async undoLatest(id: number): Promise<void> {
     const changed = await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).undoLatestPayment(id);
-    if (!changed) return;
-    await this.store.reloadAll();
+    if (changed) await this.store.reloadAll();
   }
-
-  private openTab(url: string): void {
-    router.pushUrl({ url: url });
-  }
-
+  private openTab(url: string): void { router.pushUrl({ url: url }); }
   build() {
-    Column({ space: 16 }) {
-      Row() {
-        Text('Subnook').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
-        Button('+ 添加').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.openEdit(0))
-      }.width('100%')
-      Row() { Text(`排序：${this.sortTitle()} ▸`).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.cycleSort()); }.width('100%')
-      SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period,
-        onPeriodChange: (period: SummaryPeriod) => { this.period = period; } })
-      if (!this.store.loaded) {
-        Text('正在加载订阅…').fontColor($r('app.color.text_secondary')).maxLines(1)
-      } else if (this.store.activeSubs.length === 0 && this.store.activeInstallments.length === 0) {
-        Column({ space: 12 }) {
-          Text('还没有订阅').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
-          Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(14).fontColor($r('app.color.text_secondary')).maxLines(1)
-          Button('添加订阅').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.openEdit(0))
-        }.width('100%').padding(28).backgroundColor($r('app.color.bg_card')).borderRadius(18)
-      } else {
-        List({ space: 10 }) {
-          if (this.store.activeSubs.length > 0) {
-            ListItem() { Text(`订阅中 (${this.store.activeSubs.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1) }
-            ForEach(this.sortedItems(this.store.activeSubs), (item: SubscriptionItem) => {
-              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
-                onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } }) }
-            }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
+    Stack({ alignContent: Alignment.Bottom }) {
+      Scroll() {
+        Column({ space: 14 }) {
+          Row() {
+            Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#111827').layoutWeight(1).maxLines(1);
+            Button('+').width(42).height(42).fontSize(25).fontColor('#FFFFFF').backgroundColor('#4F46E5').borderRadius(21)
+              .shadow({ radius: 10, color: '#4F46E5', offsetY: 4 }).onClick(() => this.openEdit(0));
+          }.width('100%')
+          SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period, currency: this.store.displayCurrency,
+            onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
+            onCurrencyChange: (currency: string) => { this.store.displayCurrency = currency; },
+            onStats: () => this.openTab('pages/StatsPage') })
+          Row({ space: 8 }) {
+            ForEach(['全部', '自动', '手动'], (name: string) => {
+              Text(name).fontSize(13).fontColor(this.filter === name ? '#FFFFFF' : '#6B7280')
+                .backgroundColor(this.filter === name ? '#4F46E5' : '#E5E7EB').borderRadius(18)
+                .padding({ left: 15, right: 15, top: 8, bottom: 8 }).onClick(() => { this.filter = name; });
+            }, (name: string) => name);
+            Text('排序').fontSize(12).fontColor('#6B7280').layoutWeight(1).textAlign(TextAlign.End).onClick(() => this.cycleSort());
+          }.width('100%')
+          if (!this.store.loaded) {
+            Text('正在加载订阅…').fontColor('#6B7280').maxLines(1);
+          } else if (this.visibleItems().length === 0) {
+            Column({ space: 10 }) {
+              Text(this.filter === '全部' ? '还没有订阅' : `没有${this.filter}订阅`).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#111827').maxLines(1);
+              Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(13).fontColor('#6B7280').maxLines(2);
+              Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => this.openEdit(0));
+            }.width('100%').padding(22).backgroundColor('#FFFFFF').borderRadius(18).alignItems(HorizontalAlign.Start);
+          } else {
+            ForEach(this.sortedItems(this.visibleItems()), (item: SubscriptionItem) => {
+              SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
+                onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } });
+            }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
           }
-          if (this.store.activeInstallments.length > 0) {
-            ListItem() { Text(`分期还款 (${this.store.activeInstallments.length})`).fontSize(16).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1) }
-            ForEach(this.sortedItems(this.store.activeInstallments), (item: SubscriptionItem) => {
-              ListItem() { SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
-                onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } }) }
-            }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`)
-          }
-        }.width('100%').layoutWeight(1)
-      }
-      Row({ space: 4 }) {
+          Blank().height(74);
+        }.width('100%').padding({ top: 40, left: 18, right: 18, bottom: 8 }).backgroundColor('#F3F4F6');
+      }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+      Row({ space: 6 }) {
         this.tabButton('首页', true, () => {});
         this.tabButton('统计', false, () => this.openTab('pages/StatsPage'));
         this.tabButton('设置', false, () => this.openTab('pages/SettingsPage'));
-      }.width('100%').padding({ top: 8, bottom: 4 }).backgroundColor($r('app.color.bg_card')).borderRadius(14)
-    }
-    .width('100%').height('100%').padding({ top: 40, bottom: 36, left: 18, right: 18 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      }.width(240).height(56).padding(5).backgroundColor('#FFFFFF').borderRadius(28)
+        .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
+    }.width('100%').height('100%').backgroundColor('#F3F4F6').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }
 
   @Builder private tabButton(title: string, selected: boolean, action: () => void) {
-    Text(title).fontColor(selected ? $r('app.color.accent') : $r('app.color.text_secondary')).fontSize(13).maxLines(1)
-      .textAlign(TextAlign.Center).layoutWeight(1).padding(9).onClick(action);
+    Text(title).fontSize(13).fontColor(selected ? '#FFFFFF' : '#6B7280').textAlign(TextAlign.Center)
+      .layoutWeight(1).height(42).borderRadius(22).backgroundColor(selected ? '#4F46E5' : '#FFFFFF00')
+      .padding({ top: 12 }).onClick(action);
   }
 }
+
+
