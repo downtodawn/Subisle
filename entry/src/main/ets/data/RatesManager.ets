@@ -47,7 +47,7 @@ export class RatesManager {
   private static fallbackTable(): RateTable {
     const table = new RateTable();
     table.rates.set('USD', 1); table.rates.set('CNY', 7.2); table.rates.set('HKD', 7.8);
-    table.rates.set('EUR', 0.92); table.rates.set('JPY', 150); table.updatedAt = 0;
+    table.rates.set('TWD', 32); table.rates.set('JPY', 150); table.rates.set('SGD', 1.35); table.updatedAt = 0;
     return table;
   }
 }

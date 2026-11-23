@@ -2,6 +2,7 @@ import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { SubscriptionDao, SubscriptionItem, CycleUnit } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
+import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 
 @Entry
 @ComponentV2
@@ -11,8 +12,8 @@ struct EditPage {
   @Local currency: string = 'CNY';
   @Local cycleCountText: string = '1';
   @Local cycleUnit: CycleUnit = 'MONTH';
-  @Local category: string = '影音';
-  @Local payMethod: string = '信用卡';
+  @Local category: string = 'AI';
+  @Local payMethod: string = '微信';
   @Local autoRenew: boolean = true;
   @Local remindEnabled: boolean = true;
   @Local remindDaysText: string = '3';
@@ -120,7 +121,7 @@ struct EditPage {
             this.sectionTitle('金额与币种')
             Row({ space: 8 }) {
               TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1).onChange((value: string) => { this.amountText = value; })
-              Row({ space: 0 }) { ForEach(['CNY','HKD','USD'], (cur: string) => { Text(cur).fontSize(13).fontColor(this.currency === cur ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === cur ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 10, right: 10, top: 8, bottom: 8 }).margin({ right: 4 }).maxLines(1).onClick(() => { this.currency = cur; }); }, (cur: string) => cur) }
+              Row({ space: 0 }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(currencyInfo.code).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 10, right: 10, top: 8, bottom: 8 }).margin({ right: 4 }).maxLines(1).onClick(() => { this.currency = currencyInfo.code; }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }
             }
             this.sectionTitle('周期')
             Row({ space: 8 }) {
@@ -129,11 +130,11 @@ struct EditPage {
             }
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-              ForEach(['影音','软件','生活','游戏','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
+              ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','旅游/出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
             }.width('100%')
             this.sectionTitle('付款方式')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-              ForEach(['信用卡','支付宝','微信','银行卡','其他'], (pm: string) => { Text(pm).fontSize(13).fontColor(this.payMethod === pm ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.payMethod === pm ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.payMethod = pm; }); }, (pm: string) => pm)
+              ForEach(['微信','支付宝','银行卡','Google Play','其他'], (pm: string) => { Text(pm).fontSize(13).fontColor(this.payMethod === pm ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.payMethod === pm ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.payMethod = pm; }); }, (pm: string) => pm)
             }.width('100%')
             this.sectionTitle('下次扣款')
             Text(this.effectiveNextDate().toIsoString() + '  ▸')

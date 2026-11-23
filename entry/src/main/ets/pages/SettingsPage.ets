@@ -3,6 +3,7 @@ import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { AppSettings, SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { BackupManager } from '../data/BackupManager';
 import { DatabaseHelper } from '../data/DatabaseHelper';
+import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 
 @Entry
 @ComponentV2
@@ -62,7 +63,7 @@ struct SettingsPage {
     Column({ space: 14 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
       Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
-      Row({ space: 0 }) { ForEach(['CNY','HKD','USD'], (cur: string) => { Text(cur).fontColor(this.currency === cur ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === cur ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveCurrency(cur); }); }, (cur: string) => cur) }
+      Row({ space: 0 }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontColor(this.currency === currencyInfo.code ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }
       Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 8 }) {
         TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
