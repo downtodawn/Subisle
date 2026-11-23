@@ -6,6 +6,7 @@ import { DatabaseHelper } from '../data/DatabaseHelper';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 import { RatesManager } from '../data/RatesManager';
 import { notificationManager } from '@kit.NotificationKit';
+import { CalendarSyncService } from '../service/CalendarSyncService';
 
 @Entry
 @ComponentV2
@@ -19,6 +20,9 @@ struct SettingsPage {
   @Local rateUpdatedAt: number = 0;
   @Local rateLoading: boolean = false;
   @Local notificationEnabled: boolean = false;
+  @Local calendarTestLoading: boolean = false;
+  @Local showCalendarDiagnosis: boolean = false;
+  @Local calendarDiagnosisLogs: string[] = [];
   private manager: SettingsManager | null = null;
 
   aboutToAppear(): void { this.load(); this.loadNotificationState(); }
@@ -46,6 +50,19 @@ struct SettingsPage {
     try { const table = await RatesManager.getInstance().refresh(); this.rateUpdatedAt = table.updatedAt; }
     catch (_error) { this.status = '汇率更新失败，请检查网络'; }
     finally { this.rateLoading = false; }
+  }
+  private async testCalendarSync(): Promise<void> {
+    if (this.calendarTestLoading) return;
+    this.calendarTestLoading = true;
+    this.showCalendarDiagnosis = false;
+    try {
+      this.calendarDiagnosisLogs = await CalendarSyncService.diagnose(this.context());
+    } catch (error) {
+      this.calendarDiagnosisLogs = [`❌ 诊断失败: ${JSON.stringify(error)}`];
+    } finally {
+      this.calendarTestLoading = false;
+      this.showCalendarDiagnosis = true;
+    }
   }
   private rateTimeText(): string {
     if (this.rateUpdatedAt <= 0) return '内置参考汇率';
@@ -104,6 +121,7 @@ struct SettingsPage {
         TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
       }
       Text('提醒').fontColor($r('app.color.text_primary')).maxLines(1)
+      Button(this.calendarTestLoading ? '正在测试日历同步…' : '测试日历同步').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
       Row() {
         Text('系统通知权限').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
         Text(this.notificationEnabled ? '已开启' : '未开启').fontColor(this.notificationEnabled ? '#16A34A' : '#B91C1C').maxLines(1)
@@ -121,6 +139,20 @@ struct SettingsPage {
       Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
       Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => this.clearData())
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
+      if (this.showCalendarDiagnosis) {
+        Column({ space: 12 }) {
+          Text('日历同步诊断结果').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%')
+          Scroll() {
+            Column({ space: 8 }) {
+              ForEach(this.calendarDiagnosisLogs, (line: string) => {
+                Text(line).fontSize(13).fontColor(line.includes('❌') ? '#B91C1C' : (line.includes('✅') || line.includes('🎉') ? '#15803D' : $r('app.color.text_primary'))).width('100%').textAlign(TextAlign.Start)
+              }, (line: string, index: number) => `${index}-${line}`)
+            }.width('100%').alignItems(HorizontalAlign.Start)
+          }.layoutWeight(1).width('100%')
+          Button('关闭').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => { this.showCalendarDiagnosis = false; })
+        }.width('88%').height('65%').padding(20).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Center)
+          .position({ x: '6%', y: '17%' })
+      }
     }.width('100%').height('100%').padding({ top: 40, bottom: 36, left: 20, right: 20 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
   @Builder private currencyChoice(value: string) { Text(value).fontColor(this.currency === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.currency === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).maxLines(1).onClick(() => this.saveCurrency(value)); }
