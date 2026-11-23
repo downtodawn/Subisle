@@ -83,13 +83,13 @@ struct ReminderBatchPage {
       }.layoutWeight(1)
       if (this.panelOpen) {
         Column({ space: 12 }) {
-          Text('批量提醒设置').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
+          Text('批量提醒设置').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
           Row() {
             Text('开启提醒').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
             Toggle({ type: ToggleType.Switch, isOn: this.remindEnabled }).onChange((value: boolean) => { this.remindEnabled = value; })
           }.width('100%')
           Row({ space: 8 }) {
-            Text('提前提醒天数').fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('提前提醒天数').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
             TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor($r('app.color.text_primary'))
               .backgroundColor($r('app.color.bg_page')).width(90).onChange((value: string) => { this.remindDaysText = value; })
           }.width('100%')
