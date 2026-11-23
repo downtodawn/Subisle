@@ -101,7 +101,7 @@ struct Index {
       Scroll() {
         Column({ space: 14 }) {
           Row() {
-            Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#111827').layoutWeight(1).maxLines(1);
+            Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
             Button('+').width(42).height(42).fontSize(25).fontColor('#FFFFFF').backgroundColor('#4F46E5').borderRadius(21)
               .shadow({ radius: 10, color: '#4F46E5', offsetY: 4 }).onClick(() => this.openEdit(0));
           }.width('100%')
@@ -111,8 +111,8 @@ struct Index {
             onStats: () => this.switchTab(1) })
           Row({ space: 8 }) {
             ForEach(['全部', '自动', '手动'], (name: string) => {
-              Text(name).fontSize(13).fontColor(this.filter === name ? '#FFFFFF' : '#6B7280')
-                .backgroundColor(this.filter === name ? '#4F46E5' : '#E5E7EB').borderRadius(18)
+              Text(name).fontSize(13).fontColor(this.filter === name ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
+                .backgroundColor(this.filter === name ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18)
                 .padding({ left: 15, right: 15, top: 8, bottom: 8 }).onClick(() => { this.filter = name; });
             }, (name: string) => name);
             if (this.categoryFilter !== '') {
@@ -120,16 +120,16 @@ struct Index {
                 .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 })
                 .onClick(() => { this.categoryFilter = ''; });
             }
-            Text('排序').fontSize(12).fontColor('#6B7280').layoutWeight(1).textAlign(TextAlign.End).onClick(() => this.cycleSort());
+            Text('排序').fontSize(12).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.End).onClick(() => this.cycleSort());
           }.width('100%')
           if (!this.store.loaded) {
             Text('正在加载订阅…').fontColor('#6B7280').maxLines(1);
           } else if (this.visibleItems().length === 0) {
             Column({ space: 10 }) {
-              Text(this.categoryFilter !== '' ? `没有${this.categoryFilter}分类的订阅` : (this.filter === '全部' ? '还没有订阅' : `没有${this.filter}订阅`)).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#111827').maxLines(1);
-              Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(13).fontColor('#6B7280').maxLines(2);
+              Text(this.categoryFilter !== '' ? `没有${this.categoryFilter}分类的订阅` : (this.filter === '全部' ? '还没有订阅' : `没有${this.filter}订阅`)).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1);
+              Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(2);
               Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => this.openEdit(0));
-            }.width('100%').padding(22).backgroundColor('#FFFFFF').borderRadius(18).alignItems(HorizontalAlign.Start);
+            }.width('100%').padding(22).backgroundColor($r('app.color.bg_card')).borderRadius(18).alignItems(HorizontalAlign.Start);
           } else {
             ForEach(this.sortedItems(this.visibleItems()), (item: SubscriptionItem) => {
               SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
@@ -137,7 +137,7 @@ struct Index {
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
           }
           Blank().height(74);
-        }.width('100%').constraintSize({ maxWidth: 2000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 8 }).backgroundColor('#F3F4F6');
+        }.width('100%').constraintSize({ maxWidth: 2000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 8 }).backgroundColor($r('app.color.bg_page'));
       }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
       }
       TabContent() {
@@ -155,7 +155,7 @@ struct Index {
         }, (name: string) => name);
       }.width(240).height(56).padding(5).backgroundColor('#D9FFFFFF').backgroundBlurStyle(BlurStyle.Thick).borderRadius(28)
         .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
-    }.width('100%').height('100%').backgroundColor('#F3F4F6').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+    }.width('100%').height('100%').backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }
 
   @Builder private tabButton(title: string, selected: boolean, action: () => void) {
