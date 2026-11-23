@@ -3,7 +3,6 @@
     "pages/Index",
     "pages/EditPage",
     "pages/StatsPage",
-    "pages/CalendarPage",
     "pages/SettingsPage"
   ]
 }

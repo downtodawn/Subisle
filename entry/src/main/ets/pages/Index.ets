@@ -120,7 +120,6 @@ struct Index {
       Row({ space: 4 }) {
         this.tabButton('首页', true, () => {});
         this.tabButton('统计', false, () => this.openTab('pages/StatsPage'));
-        this.tabButton('日历', false, () => this.openTab('pages/CalendarPage'));
         this.tabButton('设置', false, () => this.openTab('pages/SettingsPage'));
       }.width('100%').padding({ top: 8, bottom: 4 }).backgroundColor($r('app.color.bg_card')).borderRadius(14)
     }
