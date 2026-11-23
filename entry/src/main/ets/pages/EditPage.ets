@@ -28,6 +28,7 @@ struct EditPage {
   @Local iconPickerOpen: boolean = false;
   @Local iconTab: number = 0;
   @Local iconSearch: string = '';
+  @Local iconTextInput: string = '';
   @Local iconColor: string = '#0F766E';
   @Local iconValue: string = '';
   @Local presetKey: string = '';
@@ -165,7 +166,7 @@ struct EditPage {
             this.sectionTitle('选择图标')
             Row({ space: 12 }) {
               SubIcon({ name: this.name, value: this.iconValue, color: this.iconColor })
-              Text('更换图标').fontSize(14).fontColor($r('app.color.accent')).padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(8).onClick(() => { this.iconPickerOpen = true; })
+              Text('更换图标').fontSize(14).fontColor($r('app.color.accent')).padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(8).onClick(() => { this.iconTextInput = this.iconValue.length > 0 ? this.iconValue : this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = true; })
             }.width('100%')
             this.sectionTitle('名称')
             TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.name = value; })
@@ -273,13 +274,18 @@ struct EditPage {
             } else if (this.iconTab === 1) {
               Text('敬请期待').fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Center).layoutWeight(1)
             } else {
-              Text(this.name.substring(0, 1).toUpperCase()).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(72).height(72).textAlign(TextAlign.Center).borderRadius(18).backgroundColor(this.iconColor).alignSelf(ItemAlign.Center)
+              Text(this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase()).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(72).height(72).textAlign(TextAlign.Center).borderRadius(18).backgroundColor(this.iconColor).alignSelf(ItemAlign.Center)
+              TextInput({ text: this.iconTextInput, placeholder: '输入 1-2 个字符' }).maxLength(2).fontSize(15)
+                .fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_secondary'))
+                .backgroundColor($r('app.color.bg_page')).border({ width: 1, color: $r('app.color.bg_card') })
+                .width(200).height(42).textAlign(TextAlign.Center)
+                .onChange((v: string) => { this.iconTextInput = v; this.iconValue = v; this.presetKey = ''; })
               Row() {
                 ForEach(['#0F766E', '#4F46E5', '#DB2777', '#EA580C', '#2563EB', '#16A34A'], (color: string) => {
-                  Text(' ').width(34).height(34).borderRadius(17).backgroundColor(color).margin({ right: 8 }).onClick(() => { this.iconColor = color; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; })
+                  Text(' ').width(34).height(34).borderRadius(17).backgroundColor(color).margin({ right: 8 }).onClick(() => { this.iconColor = color; this.iconValue = this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; })
                 }, (color: string) => color)
               }
-              Button('使用此图标').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => { this.iconValue = this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; this.iconPickerOpen = false; })
+              Button('使用此图标').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => { this.iconValue = this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; this.iconPickerOpen = false; })
             }
           }.width('100%').height('88%').padding(18).backgroundColor($r('app.color.bg_card')).borderRadius(18)
         }.width('100%').height('100%').backgroundColor('#99000000').padding(14)
