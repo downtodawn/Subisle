@@ -5,6 +5,17 @@ import { PaymentItem } from '../models/PaymentItem';
 
 /** 付款记录读写，批量写入使用事务保证原子性。 */
 export class PaymentDao {
+  static async getAll(context: common.Context): Promise<PaymentItem[]> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('payments');
+    predicates.orderByAsc('billingDay');
+    const rs = await store.query(predicates);
+    const items: PaymentItem[] = [];
+    try { while (rs.goToNextRow()) items.push(PaymentDao.mapRow(rs)); }
+    finally { rs.close(); }
+    return items;
+  }
+
   static async getForSubscription(context: common.Context, subscriptionId: number): Promise<PaymentItem[]> {
     const store = await DatabaseHelper.getStore(context);
     const predicates = new relationalStore.RdbPredicates('payments');

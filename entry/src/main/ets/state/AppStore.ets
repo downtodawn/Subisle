@@ -63,6 +63,10 @@ export class AppStore {
     await this.reloadAll();
   }
 
+  getContext(): common.Context | null {
+    return this.appContext;
+  }
+
   private scheduleReload(): void {
     if (this.reloadTimer !== -1) {
       clearTimeout(this.reloadTimer);
