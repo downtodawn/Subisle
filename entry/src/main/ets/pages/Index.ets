@@ -123,14 +123,14 @@ struct Index {
         this.tabButton('首页', true, () => {});
         this.tabButton('统计', false, () => this.openTab('pages/StatsPage'));
         this.tabButton('设置', false, () => this.openTab('pages/SettingsPage'));
-      }.width(240).height(56).padding(5).backgroundColor('#FFFFFFCC').backgroundBlurStyle(BlurStyle.Thick).borderRadius(28)
+      }.width(240).height(56).padding(5).backgroundColor('#D9FFFFFF').backgroundBlurStyle(BlurStyle.Thick).borderRadius(28)
         .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%').backgroundColor('#F3F4F6').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }
 
   @Builder private tabButton(title: string, selected: boolean, action: () => void) {
     Text(title).fontSize(13).fontColor(selected ? '#FFFFFF' : '#6B7280').textAlign(TextAlign.Center)
-      .layoutWeight(1).height(42).borderRadius(22).backgroundColor(selected ? '#4F46E5' : '#FFFFFF00')
+      .layoutWeight(1).height(42).borderRadius(22).backgroundColor(selected ? '#4F46E5' : '#00FFFFFF')
       .padding({ top: 12 }).onClick(action);
   }
 }

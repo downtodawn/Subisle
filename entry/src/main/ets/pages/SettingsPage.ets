@@ -1,4 +1,4 @@
-﻿import router from '@ohos.router';
+import router from '@ohos.router';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { AppSettings, SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { BackupManager } from '../data/BackupManager';
@@ -105,10 +105,11 @@ struct SettingsPage {
     }
   }
   build() {
+    Scroll() {
     Column({ space: 14 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
       Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
-      Row({ space: 0 }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontColor(this.currency === currencyInfo.code ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }
+      Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
       Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)
       Column({ space: 4 }) {
         Text('提醒批量管理').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
@@ -133,7 +134,7 @@ struct SettingsPage {
         Button(this.rateLoading ? '更新中…' : '立即更新汇率').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).enabled(!this.rateLoading).onClick(() => this.refreshRates())
       }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10)
       Text('主题').fontColor($r('app.color.text_primary')).maxLines(1)
-      Row({ space: 0 }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontColor(this.theme === opt.v ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding(9).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }
+      Flex({ wrap: FlexWrap.Wrap }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontSize(13).fontColor(this.theme === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }.width('100%')
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
       TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
       Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
@@ -153,7 +154,9 @@ struct SettingsPage {
         }.width('88%').height('65%').padding(20).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Center)
           .position({ x: '6%', y: '17%' })
       }
-    }.width('100%').height('100%').padding({ top: 40, bottom: 36, left: 20, right: 20 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    }.width('100%').padding({ top: 40, bottom: 36, left: 20, right: 20 })
+    }
+    .width('100%').height('100%').backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
   }
   @Builder private currencyChoice(value: string) { Text(value).fontColor(this.currency === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.currency === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).maxLines(1).onClick(() => this.saveCurrency(value)); }
   @Builder private themeChoice(value: ThemeMode, label: string) { Text(label).fontColor(this.theme === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.theme === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(9).borderRadius(8).maxLines(1).onClick(async () => { this.theme = value; if (this.manager !== null) await this.manager.setTheme(value); }); }
