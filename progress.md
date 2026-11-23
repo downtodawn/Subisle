@@ -428,3 +428,29 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 🎉 日历同步全链路测试通过！
 ```
 
+## 2026-11-24 01:00-01:12 第 3 轮（续）
+
+### ✅ UI 优化：全局标题左对齐
+
+**发现问题**：所有分区标题在 Column 容器里默认居中（没设 width/textAlign），看起来不专业
+
+**修法**：
+- EditPage.sectionTitle：加 `.width('100%').textAlign(TextAlign.Start)`
+- EditPage 周期 Row / 提前天数 Row：加 `.width('100%').justifyContent(FlexAlign.Start)`
+- SettingsPage 4 个标题（显示币种/提醒时间/汇率更新/主题）
+- StatsPage「未来 12 个月待付」
+
+**验证**：截图 45/46/47，全部左对齐 ✅
+
+### ✅ 恢复提醒时间（踩坑记录）
+
+之前测试输入 90 → clamp 到 23 → 保存到 preferences
+**修复方法**：删除 preferences 文件（`/data/app/el2/100/base/com.subnook.harmony/haps/entry/preferences/subnook_settings`），App 重启后重建默认值 9:00 ✅
+
+**踩坑**：hdc `inputText` 是追加不是替换，`keyEvent Backspace` / 全选菜单都无效
+
+### 本轮 commits
+- c7b2007: 同步日历乱码
+- d9dc27f: 编辑页标题左对齐
+- （Row 对齐 + 设置/统计页标题）
+
