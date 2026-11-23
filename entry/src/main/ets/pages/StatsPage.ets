@@ -21,6 +21,7 @@ struct StatsPage {
   @Local selectedDay: number = LocalDateLite.today().day;
   @Local payments: PaymentItem[] = [];
   @Local selectedBar: number = 0;
+  @Local viewMode: string = '月';
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private palette: string[] = ['#0F9D8A', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6', '#8B5CF6', '#EF4444', '#64748B'];
@@ -39,11 +40,15 @@ struct StatsPage {
   private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active); }
   private monthStart(): LocalDateLite { return new LocalDateLite(this.year, this.month, 1); }
   private monthEnd(): LocalDateLite { return new LocalDateLite(this.year, this.month, LocalDateLite.daysInMonth(this.year, this.month)); }
-  private monthTitle(): string { return `${this.year}年${this.month}月`; }
+  private monthTitle(): string { return this.viewMode === '年' ? `${this.year}年` : `${this.year}年${this.month}月`; }
   private shiftMonth(step: number): void {
+    if (this.viewMode === '年') { this.year += step; return; }
     const next = this.monthStart().plusMonthsWithAnchor(step, 1);
     this.year = next.year; this.month = next.month; this.selectDefaultDay();
   }
+  private changeViewMode(mode: string): void { this.viewMode = mode; }
+  private yearStart(): LocalDateLite { return new LocalDateLite(this.year, 1, 1); }
+  private yearEnd(): LocalDateLite { return new LocalDateLite(this.year, 12, 31); }
   private selectDefaultDay(): void {
     const today = LocalDateLite.today();
     this.selectedDay = today.year === this.year && today.month === this.month ? today.day : 1;
@@ -78,20 +83,21 @@ struct StatsPage {
       sum + rates.convert(Billing.amountOn(sub, date), sub.currency, 'CNY'), 0);
   }
   private paidTotal(): number {
-    const from = this.monthStart().toEpochDay(); const to = this.monthEnd().toEpochDay(); const rates = statsRates();
+    const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
+    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay(); const rates = statsRates();
     return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay >= from && p.billingDay <= to)
       .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
   private dueTotal(): number {
     const rates = statsRates();
     return this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
-      sum + rates.convert(Billing.upcomingCost(sub, this.monthStart(), this.monthEnd()), sub.currency, 'CNY'), 0);
+      sum + rates.convert(Billing.upcomingCost(sub, this.viewMode === '年' ? this.yearStart() : this.monthStart(), this.viewMode === '年' ? this.yearEnd() : this.monthEnd()), sub.currency, 'CNY'), 0);
   }
   private monthTotal(): number { return this.paidTotal() + this.dueTotal(); }
   private monthlyAvg(): number {
     const rates = statsRates();
     return this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
-      sum + rates.convert(Billing.periodCost(sub, 'MONTH'), sub.currency, 'CNY'), 0);
+      sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
   }
   private money(value: number): string { return formatAmount(value, 'CNY'); }
   private compact(value: number): string {
@@ -124,7 +130,7 @@ struct StatsPage {
   private categoryCost(category: string): number {
     const rates = statsRates();
     return this.activeSubs().filter((sub: SubscriptionItem) => sub.category === category)
-      .reduce((sum: number, sub: SubscriptionItem) => sum + rates.convert(Billing.periodCost(sub, 'MONTH'), sub.currency, 'CNY'), 0);
+      .reduce((sum: number, sub: SubscriptionItem) => sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
   }
   private categoryTotal(): number { return this.monthlyAvg(); }
   private drawCategory(): void {
@@ -168,11 +174,12 @@ struct StatsPage {
   }
   private rankedSubs(): SubscriptionItem[] {
     const items = [...this.activeSubs()]; const rates = statsRates();
+    const period = this.viewMode === '年' ? 'YEAR' : 'MONTH';
     items.sort((a: SubscriptionItem, b: SubscriptionItem) =>
-      rates.convert(Billing.periodCost(b, 'MONTH'), b.currency, 'CNY') - rates.convert(Billing.periodCost(a, 'MONTH'), a.currency, 'CNY'));
+      rates.convert(Billing.periodCost(b, period), b.currency, 'CNY') - rates.convert(Billing.periodCost(a, period), a.currency, 'CNY'));
     return items.slice(0, 10);
   }
-  private rankCost(sub: SubscriptionItem): number { return statsRates().convert(Billing.periodCost(sub, 'MONTH'), sub.currency, 'CNY'); }
+  private rankCost(sub: SubscriptionItem): number { return statsRates().convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'); }
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
   private selectedTitle(): string { return `${this.month}月${this.selectedDay}日 账单`; }
 
@@ -183,13 +190,21 @@ struct StatsPage {
           Text('‹').fontSize(26).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(-1));
           Text(this.monthTitle()).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
           Text('›').fontSize(26).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(1));
+          Row({ space: 4 }) {
+            ForEach(['月', '年'], (mode: string) => {
+              Text(mode).fontSize(12).fontColor(this.viewMode === mode ? '#FFFFFF' : $r('app.color.text_secondary'))
+                .backgroundColor(this.viewMode === mode ? $r('app.color.accent') : $r('app.color.bg_card'))
+                .padding({ left: 10, right: 10, top: 7, bottom: 7 }).borderRadius(15).onClick(() => this.changeViewMode(mode));
+            }, (mode: string) => mode);
+          }
         }.width('100%')
         Column({ space: 7 }) {
-          Text('本月实际账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
+          Text(this.viewMode === '年' ? '本年账单' : '本月实际账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           Text(this.money(this.monthTotal())).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-          Text(`已付 ${this.money(this.paidTotal())} · 待付 ${this.money(this.dueTotal())} · 月均摊薄 ${this.money(this.monthlyAvg())}`)
+          Text(`已付 ${this.money(this.paidTotal())} · 待付 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '年均' : '月均'}摊薄 ${this.money(this.monthlyAvg())}`)
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
         }.width('100%').padding(15).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
+        if (this.viewMode === '月') {
         Column({ space: 6 }) {
           Row() { ForEach(['一', '二', '三', '四', '五', '六', '日'], (name: string) => {
             Text(name).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
@@ -221,7 +236,8 @@ struct StatsPage {
           }
           Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
         }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
-        Text('分类占比（按活跃订阅月均成本）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
+        }
+        Text(this.viewMode === '年' ? '分类占比（按活跃订阅年成本）' : '分类占比（按活跃订阅月均成本）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
         Stack({ alignContent: Alignment.Center }) {
           Canvas(this.categoryCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawCategory());
           Text(this.money(this.categoryTotal())).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
@@ -232,7 +248,7 @@ struct StatsPage {
             Text(name).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
             Text(`${this.money(this.categoryCost(name))}  ${this.categoryTotal() > 0 ? (this.categoryCost(name) / this.categoryTotal() * 100).toFixed(1) : '0.0'}%`)
               .fontColor($r('app.color.text_secondary')).maxLines(1);
-          }
+          }.onClick(() => router.pushUrl({ url: 'pages/Index', params: { category: name } }))
         }, (name: string) => name)
         Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
         Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawBars())
@@ -244,7 +260,7 @@ struct StatsPage {
         }, (date: LocalDateLite, index: number) => `${date.year}_${date.month}`); }.width('100%')
         Text(`${this.futureMonths()[this.selectedBar].month}月 待付 ${this.money(this.barAmount(this.selectedBar))}`)
           .fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1)
-        Text('花费排行（每月）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
+        Text(this.viewMode === '年' ? '花费排行（每年）' : '花费排行（每月）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
         ForEach(this.rankedSubs(), (sub: SubscriptionItem, index: number) => {
           Row({ space: 8 }) {
             Text(`${index + 1}.`).fontColor($r('app.color.text_secondary')).maxLines(1);

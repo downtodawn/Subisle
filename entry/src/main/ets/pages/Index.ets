@@ -9,6 +9,10 @@ import { SubscriptionCard } from '../components/SubscriptionCard';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
 import { RenewalRuntime } from '../service/RenewalRuntime';
 
+interface CategoryRouteParams {
+  category?: string;
+}
+
 @Entry
 @ComponentV2
 struct Index {
@@ -16,9 +20,12 @@ struct Index {
   @Local period: SummaryPeriod = 'MONTH';
   @Local sortOrder: SortOrder = 'NEXT_DATE';
   @Local filter: string = '全部';
+  @Local categoryFilter: string = '';
   private settings: SettingsManager | null = null;
 
   aboutToAppear(): void {
+    const params = router.getParams() as CategoryRouteParams;
+    if (params !== undefined && params.category !== undefined) this.categoryFilter = params.category;
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.store.init(context);
     this.loadSort();
@@ -43,6 +50,7 @@ struct Index {
   }
   private visibleItems(): SubscriptionItem[] {
     const all = [...this.store.activeSubs, ...this.store.activeInstallments];
+    if (this.categoryFilter !== '') return all.filter((item: SubscriptionItem) => item.category === this.categoryFilter);
     if (this.filter === '自动') return all.filter((item: SubscriptionItem) => item.autoRenew);
     if (this.filter === '手动') return all.filter((item: SubscriptionItem) => !item.autoRenew);
     return all;
@@ -87,13 +95,18 @@ struct Index {
                 .backgroundColor(this.filter === name ? '#4F46E5' : '#E5E7EB').borderRadius(18)
                 .padding({ left: 15, right: 15, top: 8, bottom: 8 }).onClick(() => { this.filter = name; });
             }, (name: string) => name);
+            if (this.categoryFilter !== '') {
+              Text(`✕ 分类:${this.categoryFilter}`).fontSize(12).fontColor('#FFFFFF').backgroundColor('#0F9D8A')
+                .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                .onClick(() => { this.categoryFilter = ''; });
+            }
             Text('排序').fontSize(12).fontColor('#6B7280').layoutWeight(1).textAlign(TextAlign.End).onClick(() => this.cycleSort());
           }.width('100%')
           if (!this.store.loaded) {
             Text('正在加载订阅…').fontColor('#6B7280').maxLines(1);
           } else if (this.visibleItems().length === 0) {
             Column({ space: 10 }) {
-              Text(this.filter === '全部' ? '还没有订阅' : `没有${this.filter}订阅`).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#111827').maxLines(1);
+              Text(this.categoryFilter !== '' ? `没有${this.categoryFilter}分类的订阅` : (this.filter === '全部' ? '还没有订阅' : `没有${this.filter}订阅`)).fontSize(18).fontWeight(FontWeight.Medium).fontColor('#111827').maxLines(1);
               Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(13).fontColor('#6B7280').maxLines(2);
               Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => this.openEdit(0));
             }.width('100%').padding(22).backgroundColor('#FFFFFF').borderRadius(18).alignItems(HorizontalAlign.Start);
