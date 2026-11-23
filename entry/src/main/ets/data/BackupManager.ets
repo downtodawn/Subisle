@@ -29,9 +29,12 @@ export class BackupManager {
     const raw = fs.readTextSync(path);
     const payload = JSON.parse(raw) as BackupPayload;
     if (payload.version !== 1 || !Array.isArray(payload.subscriptions)) throw new Error('备份文件格式不受支持');
-    const store = await DatabaseHelper.getStore(context);
-    await store.executeSql('DELETE FROM subscriptions;');
-    for (const item of payload.subscriptions) {
+
+    // 第一步：先完整校验并规范化所有条目（此时不碰数据库，校验失败不会丢数据）
+    const normalized: SubscriptionItem[] = [];
+    for (const rawItem of payload.subscriptions) {
+      if (rawItem === null || rawItem === undefined) continue;
+      const item = rawItem as SubscriptionItem;
       item.id = 0;
       // 名称兜底
       item.name = (item.name === undefined || item.name === null) ? '' : `${item.name}`.trim();
@@ -52,7 +55,22 @@ export class BackupManager {
       // 换设备后系统日历里没有对应事件，重置同步状态避免脏数据
       item.syncToCalendar = false;
       item.calendarEventId = '';
-      await SubscriptionDao.insert(context, item);
+      normalized.push(item);
+    }
+    if (normalized.length === 0) throw new Error('备份文件中没有有效的订阅数据');
+
+    // 第二步：在事务中替换数据，失败自动回滚，避免中途失败把原数据删掉
+    const store = await DatabaseHelper.getStore(context);
+    store.beginTransaction();
+    try {
+      await store.executeSql('DELETE FROM subscriptions;');
+      for (const item of normalized) {
+        await SubscriptionDao.insert(context, item);
+      }
+      store.commit();
+    } catch (error) {
+      store.rollBack();
+      throw new Error(`导入失败，已回滚原数据：${JSON.stringify(error)}`);
     }
   }
 }

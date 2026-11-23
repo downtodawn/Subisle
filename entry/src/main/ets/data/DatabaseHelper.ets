@@ -27,23 +27,49 @@ export class DatabaseHelper {
     await rdb.executeSql('PRAGMA foreign_keys = ON;');
     // 关键：主应用 + 卡片进程同时访问，必须 WAL 模式
     await rdb.executeSql('PRAGMA journal_mode = WAL;');
-    // 只在数据库版本变化时重建表，避免每次启动都清空用户数据
+    // 先建表：IF NOT EXISTS，首次安装会创建，已有库不受影响
+    await DatabaseHelper.createTables(rdb);
+    // 渐进式迁移：只加列，绝不删表，保证用户数据不丢
     const currentVersion: number = rdb.version;
-    if (currentVersion !== DB_VERSION) {
-      await rdb.executeSql('DROP TABLE IF EXISTS topups;');
-      await rdb.executeSql('DROP TABLE IF EXISTS payments;');
-      await rdb.executeSql('DROP TABLE IF EXISTS subscriptions;');
-      await DatabaseHelper.createTables(rdb);
+    if (currentVersion === 0) {
+      // 全新数据库
       rdb.version = DB_VERSION;
-    } else {
-      await DatabaseHelper.createTables(rdb);
+    } else if (currentVersion < DB_VERSION) {
+      // 逐版本补列，保留已有数据
+      if (currentVersion < 8) {
+        await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'syncToCalendar', 'INTEGER NOT NULL DEFAULT 0');
+        await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'calendarEventId', "TEXT NOT NULL DEFAULT ''");
+      }
+      rdb.version = DB_VERSION;
     }
+    // currentVersion > DB_VERSION（用户装了旧版本）：不处理，保持数据可读
     DatabaseHelper.store = rdb;
     return rdb;
   }
 
-  private static async initTables(rdb: relationalStore.RdbStore): Promise<void> {
-    await DatabaseHelper.createTables(rdb);
+  /** 检查列是否存在，不存在就 ALTER TABLE 加列（迁移专用，不删数据） */
+  private static async addColumnIfMissing(rdb: relationalStore.RdbStore, table: string, column: string,
+    ddl: string): Promise<void> {
+    let exists = false;
+    try {
+      const rs = await rdb.querySql(`PRAGMA table_info(${table});`);
+      while (rs.goToNextRow()) {
+        if (rs.getString(rs.getColumnIndex('name')) === column) {
+          exists = true;
+          break;
+        }
+      }
+      rs.close();
+    } catch (error) {
+      console.error('查询表结构失败:', JSON.stringify(error));
+    }
+    if (!exists) {
+      try {
+        await rdb.executeSql(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl};`);
+      } catch (error) {
+        console.error('加列失败:', JSON.stringify(error));
+      }
+    }
   }
 
   private static async createTables(rdb: relationalStore.RdbStore): Promise<void> {
