@@ -108,7 +108,7 @@ struct Index {
           SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period, currency: this.store.displayCurrency,
             onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
             onCurrencyChange: (currency: string) => { this.store.displayCurrency = currency; },
-            onStats: () => this.openTab('pages/StatsPage') })
+            onStats: () => this.switchTab(1) })
           Row({ space: 8 }) {
             ForEach(['全部', '自动', '手动'], (name: string) => {
               Text(name).fontSize(13).fontColor(this.filter === name ? '#FFFFFF' : '#6B7280')
