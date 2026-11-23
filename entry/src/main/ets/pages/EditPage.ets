@@ -3,6 +3,8 @@ import { common } from '@kit.AbilityKit';
 import { SubscriptionDao, SubscriptionItem, CycleUnit } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
+import { PRESET_APPS, PresetApp } from '../data/Presets';
+import { SubIcon } from '../components/SubIcon';
 
 @Entry
 @ComponentV2
@@ -18,6 +20,12 @@ struct EditPage {
   @Local remindEnabled: boolean = true;
   @Local remindDaysText: string = '3';
   @Local note: string = '';
+  @Local iconPickerOpen: boolean = false;
+  @Local iconTab: number = 0;
+  @Local iconSearch: string = '';
+  @Local iconColor: string = '#0F766E';
+  @Local iconValue: string = '';
+  @Local presetKey: string = '';
   @Local loaded: boolean = false;
   /** 用户选的扣款日（epochDay），0 表示未选（用默认推算） */
   @Local nextBillingEpoch: number = 0;
@@ -40,6 +48,8 @@ struct EditPage {
       this.name = found.name; this.amountText = `${found.amount}`; this.currency = found.currency;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
       this.category = found.category; this.payMethod = found.payMethod;
+      this.iconValue = found.iconValue; this.iconColor = `#${(found.color >>> 0).toString(16).slice(2)}`;
+      this.presetKey = found.presetKey === null ? '' : found.presetKey;
       this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;
         this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note; this.nextBillingEpoch = found.nextBillingDay;
       }
@@ -78,6 +88,10 @@ struct EditPage {
     const today = LocalDateLite.today();
     const count = Math.max(1, Number(this.cycleCountText) || 1);
     this.item.name = this.name.trim(); this.item.amount = Math.max(0, Number(this.amountText) || 0);
+    this.item.iconType = this.presetKey.length > 0 ? 'PRESET' : 'TEXT';
+    this.item.iconValue = this.iconValue.length > 0 ? this.iconValue : this.name.trim().substring(0, 1).toUpperCase();
+    this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
+    this.item.presetKey = this.presetKey.length > 0 ? this.presetKey : null;
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
     this.item.anchorDay = today.day;
     const next = this.nextBillingEpoch > 0
@@ -116,6 +130,11 @@ struct EditPage {
       } else {
         Scroll() {
           Column({ space: 8 }) {
+            this.sectionTitle('选择图标')
+            Row({ space: 12 }) {
+              SubIcon({ name: this.name, value: this.iconValue, color: this.iconColor })
+              Text('更换图标').fontSize(14).fontColor($r('app.color.accent')).padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(8).onClick(() => { this.iconPickerOpen = true; })
+            }.width('100%')
             this.sectionTitle('名称')
             TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.name = value; })
             this.sectionTitle('金额与币种')
@@ -150,9 +169,12 @@ struct EditPage {
                   }
                 });
               })
-            Row() {
-              Text('自动续费').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+            Column() {
+              Row() {
+                Text('自动续费').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
               Toggle({ type: ToggleType.Switch, isOn: this.autoRenew }).onChange((value: boolean) => { this.autoRenew = value; })
+              }.width('100%')
+              Text('到期自动记账并顺延下个周期（取消会员后记得关闭）').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
             }.width('100%').padding({ top: 8, bottom: 8 })
             Row() {
               Text('开启扣款提醒').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
@@ -167,6 +189,49 @@ struct EditPage {
           }
           .width('100%').padding({ left: 16, right: 16, bottom: 24 })
         }.layoutWeight(1)
+      }
+      if (this.iconPickerOpen) {
+        Stack({ alignContent: Alignment.Center }) {
+          Column({ space: 10 }) {
+            Row() {
+              Text('选择图标').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1)
+              Text('关闭').fontColor($r('app.color.accent')).onClick(() => { this.iconPickerOpen = false; })
+            }
+            Row({ space: 10 }) {
+              ForEach(['品牌图标', '设计图标', '文字图像'], (tab: string, index: number) => {
+                Text(tab).fontColor(this.iconTab === index ? $r('app.color.accent') : $r('app.color.text_secondary')).padding(8).onClick(() => { this.iconTab = index; })
+              }, (tab: string) => tab)
+            }.width('100%')
+            if (this.iconTab === 0) {
+              TextInput({ text: this.iconSearch, placeholder: '搜索品牌' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onChange((value: string) => { this.iconSearch = value; })
+              Scroll() {
+                Column() {
+                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                  ForEach(PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())), (preset: PresetApp) => {
+                    Column({ space: 4 }) {
+                      Text(preset.short).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(48).height(48).textAlign(TextAlign.Center).borderRadius(12).backgroundColor(preset.color)
+                      Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(2).width(70).textAlign(TextAlign.Center)
+                    }.width('25%').padding({ top: 6, bottom: 6 }).onClick(() => { this.name = preset.name; this.category = preset.category; this.iconColor = preset.color; this.iconValue = preset.short; this.presetKey = preset.key; this.iconPickerOpen = false; })
+                  }, (preset: PresetApp) => preset.key)
+                }.width('100%')
+                if (this.iconSearch.trim().length > 0 && PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
+                  Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = false; })
+                }
+                }
+              }.layoutWeight(1)
+            } else if (this.iconTab === 1) {
+              Text('敬请期待').fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Center).layoutWeight(1)
+            } else {
+              Text(this.name.substring(0, 1).toUpperCase()).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(72).height(72).textAlign(TextAlign.Center).borderRadius(18).backgroundColor(this.iconColor).alignSelf(ItemAlign.Center)
+              Row() {
+                ForEach(['#0F766E', '#4F46E5', '#DB2777', '#EA580C', '#2563EB', '#16A34A'], (color: string) => {
+                  Text(' ').width(34).height(34).borderRadius(17).backgroundColor(color).margin({ right: 8 }).onClick(() => { this.iconColor = color; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; })
+                }, (color: string) => color)
+              }
+              Button('使用此图标').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => { this.iconValue = this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; this.iconPickerOpen = false; })
+            }
+          }.width('100%').height('88%').padding(18).backgroundColor($r('app.color.bg_card')).borderRadius(18)
+        }.width('100%').height('100%').backgroundColor('#99000000').padding(14)
       }
     }
     .width('100%').height('100%').padding({ top: 40, bottom: 36, left: 16, right: 16 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
