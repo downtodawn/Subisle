@@ -1,7 +1,8 @@
-﻿import { common } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import fs from '@ohos.file.fs';
 import { DatabaseHelper } from './DatabaseHelper';
 import { SubscriptionDao, SubscriptionItem } from './dao/SubscriptionDao';
+import { LocalDateLite } from '../utils/LocalDateLite';
 
 export class BackupPayload {
   version: number = 1;
@@ -24,22 +25,33 @@ export class BackupManager {
   }
 
   static async import(context: common.UIAbilityContext, path: string): Promise<void> {
-    const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
-    let raw = '';
-    try {
-      const stat = fs.statSync(path);
-      const buffer = new ArrayBuffer(stat.size);
-      fs.readSync(file.fd, buffer);
-      raw = String.fromCharCode(...new Uint8Array(buffer));
-    } finally { fs.closeSync(file); }
+    // 用 readTextSync 读取，自动按 UTF-8 解码（原来用 String.fromCharCode 会把中文变成乱码）
+    const raw = fs.readTextSync(path);
     const payload = JSON.parse(raw) as BackupPayload;
     if (payload.version !== 1 || !Array.isArray(payload.subscriptions)) throw new Error('备份文件格式不受支持');
     const store = await DatabaseHelper.getStore(context);
     await store.executeSql('DELETE FROM subscriptions;');
     for (const item of payload.subscriptions) {
       item.id = 0;
+      // 名称兜底
+      item.name = (item.name === undefined || item.name === null) ? '' : `${item.name}`.trim();
+      if (item.name.length === 0) item.name = '未命名订阅';
+      // 金额与周期兜底（防止除零）
+      item.amount = Math.max(0, Number(item.amount) || 0);
+      item.cycleCount = Math.max(1, Math.floor(Number(item.cycleCount) || 1));
+      const unit = `${item.cycleUnit}`;
+      item.cycleUnit = (unit === 'DAY' || unit === 'WEEK' || unit === 'MONTH' || unit === 'YEAR') ? unit : 'MONTH';
+      // 币种兜底
+      item.currency = (typeof item.currency === 'string' && item.currency.length > 0) ? item.currency : 'CNY';
+      // 日期兜底
+      item.nextBillingDay = Number.isFinite(item.nextBillingDay) ? item.nextBillingDay : LocalDateLite.today().toEpochDay();
+      item.anchorDay = (Number.isFinite(item.anchorDay) && item.anchorDay > 0 && item.anchorDay <= 31) ? item.anchorDay : 1;
+      // 分类/付款方式兜底：旧数据里已删除的选项统一映射到「其他」
       if (!BackupManager.VALID_CATEGORIES.includes(item.category)) item.category = '其他';
       if (!BackupManager.VALID_PAY_METHODS.includes(item.payMethod)) item.payMethod = '其他';
+      // 换设备后系统日历里没有对应事件，重置同步状态避免脏数据
+      item.syncToCalendar = false;
+      item.calendarEventId = '';
       await SubscriptionDao.insert(context, item);
     }
   }
