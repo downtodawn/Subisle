@@ -13,9 +13,7 @@ struct StatsPage {
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   @Local period: SummaryPeriod = 'MONTH';
-  @Local revision: number = 0;
   private palette: string[] = ['#0F9D8A', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6', '#8B5CF6', '#EF4444', '#64748B'];
-  aboutToAppear(): void { this.revision++; }
   private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active); }
   private categories(): string[] {
     const names: string[] = [];
@@ -73,11 +71,10 @@ struct StatsPage {
     });
   }
   build() {
-    this.revision;
     Column({ space: 10 }) {
       Row() { Text('Statistics').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('Back').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
       Row({ space: 12 }) {
-        Text(this.period === 'MONTH' ? 'Month' : 'Year').fontColor($r('app.color.accent')).onClick(() => { this.period = this.period === 'MONTH' ? 'YEAR' : 'MONTH'; this.revision++; }).maxLines(1)
+        Text(this.period === 'MONTH' ? 'Month' : 'Year').fontColor($r('app.color.accent')).onClick(() => { this.period = this.period === 'MONTH' ? 'YEAR' : 'MONTH'; }).maxLines(1)
         Text(`${this.period === 'MONTH' ? 'Month' : 'Year'} spending  ${this.totalCost().toFixed(2)}`).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
         Text(`${this.activeSubs().length} subscriptions`).fontColor($r('app.color.text_secondary')).maxLines(1)
       }

@@ -45,13 +45,15 @@ struct EditPage {
     return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
 
-  private selectedChip(label: string, selected: boolean, action: () => void): void {
+  @Builder
+  private selectedChip(label: string, selected: boolean, action: () => void) {
     Text(label).fontSize(13).fontColor(selected ? $r('app.color.bg_card') : '#374151')
       .backgroundColor(selected ? $r('app.color.accent') : $r('app.color.bg_page')).borderRadius(18)
       .padding({ left: 13, right: 13, top: 8, bottom: 8 }).maxLines(1).onClick(action);
   }
 
-  private sectionTitle(title: string): void {
+  @Builder
+  private sectionTitle(title: string) {
     Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).margin({ top: 12, bottom: 6 });
   }
 

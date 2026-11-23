@@ -1,5 +1,5 @@
 ﻿import { common } from '@kit.AbilityKit';
-import { fs } from '@ohos.file.fs';
+import fs from '@ohos.file.fs';
 import { DatabaseHelper } from './DatabaseHelper';
 import { SubscriptionDao, SubscriptionItem } from './dao/SubscriptionDao';
 
