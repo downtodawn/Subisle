@@ -29,7 +29,7 @@ struct StatsPage {
   aboutToAppear(): void {
     this.selectDefaultDay();
     const context = this.store.getContext();
-    if (context !== null) PaymentDao.getAll(context).then((items: PaymentItem[]) => { this.payments = items; });
+    if (context !== null) { PaymentDao.getAll(context).then((items: PaymentItem[]) => { this.payments = items; }).catch((error: BusinessError) => { console.error('load payments failed:', JSON.stringify(error)); this.payments = []; }); }
   }
 
   @Monitor('store.subs.length', 'payments.length')
@@ -253,7 +253,7 @@ struct StatsPage {
         Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
         Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawBars())
           .onTouch((event: TouchEvent) => {
-            if (event.type === TouchType.Down) { const index = Math.max(0, Math.min(11, Math.floor((event.touches[0].x - 8) / 29))); this.selectedBar = index; }
+            if (event.type === TouchType.Down && event.touches.length > 0) { const index = Math.max(0, Math.min(11, Math.floor((event.touches[0].x - 8) / 29))); this.selectedBar = index; }
           })
         Row() { ForEach(this.futureMonths(), (date: LocalDateLite, index: number) => {
           Text(`${date.month}月`).fontSize(9).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
