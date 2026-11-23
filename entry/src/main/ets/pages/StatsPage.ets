@@ -23,6 +23,7 @@ export struct StatsPage {
   @Local viewMode: string = '月';
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  @Local canvasWidth: number = 360;
   private palette: string[] = ['#0F9D8A', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6', '#8B5CF6', '#EF4444', '#64748B'];
 
   aboutToAppear(): void {
@@ -158,16 +159,20 @@ export struct StatsPage {
       sum + rates.convert(Billing.upcomingCost(sub, from, to), sub.currency, 'CNY'), 0);
   }
   private drawBars(): void {
-    const months = this.futureMonths(); this.trendCanvas.clearRect(0, 0, 360, 170);
+    const months = this.futureMonths();
+    const w = this.canvasWidth > 60 ? this.canvasWidth : 360;
+    this.trendCanvas.clearRect(0, 0, w, 170);
+    const step = (w - 16) / 12;
+    const barW = Math.max(4, Math.min(24, step * 0.6));
     let max = 1; let highIndex = 0;
     months.forEach((_month: LocalDateLite, i: number) => { const value = this.barAmount(i); if (value > max) { max = value; highIndex = i; } });
     months.forEach((_month: LocalDateLite, i: number) => {
       const value = this.barAmount(i); if (value <= 0) return;
-      const height = value / max * 105; const x = 8 + i * 29;
-      this.trendCanvas.fillStyle = this.palette[0]; this.trendCanvas.fillRect(x, 135 - height, 19, height);
+      const height = value / max * 105; const x = 8 + i * step + (step - barW) / 2;
+      this.trendCanvas.fillStyle = this.palette[0]; this.trendCanvas.fillRect(x, 135 - height, barW, height);
       if (i === highIndex) {
-        this.trendCanvas.fillStyle = '#111827'; this.trendCanvas.font = '10px sans-serif'; this.trendCanvas.textAlign = 'center';
-        this.trendCanvas.fillText(this.compact(value), x + 9, 128 - height);
+        this.trendCanvas.fillStyle = '#9CA3AF'; this.trendCanvas.font = '10px sans-serif'; this.trendCanvas.textAlign = 'center';
+        this.trendCanvas.fillText(this.compact(value), x + barW / 2, 128 - height);
       }
     });
   }
@@ -250,10 +255,9 @@ export struct StatsPage {
           }.onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; })
         }, (name: string) => name)
         Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-        Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawBars())
-          .onTouch((event: TouchEvent) => {
-            if (event.type === TouchType.Down && event.touches.length > 0) { const index = Math.max(0, Math.min(11, Math.floor((event.touches[0].x - 8) / 29))); this.selectedBar = index; }
-          })
+        Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onAreaChange((_o: Area, nw: Area) => { const w = Number(nw.width); if (w > 60 && Math.abs(w - this.canvasWidth) > 4) { this.canvasWidth = w; this.drawBars(); } })
+          .onReady(() => this.drawBars())
+          .onClick((event: ClickEvent) => { const w = this.canvasWidth > 60 ? this.canvasWidth : 360; const step = (w - 16) / 12; const index = Math.max(0, Math.min(11, Math.floor((event.x - 8) / step))); this.selectedBar = index; })
         Row() { ForEach(this.futureMonths(), (date: LocalDateLite, index: number) => {
           Text(`${date.month}月`).fontSize(9).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
         }, (date: LocalDateLite, index: number) => `${date.year}_${date.month}`); }.width('100%')
