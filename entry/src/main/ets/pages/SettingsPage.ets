@@ -113,14 +113,14 @@ export struct SettingsPage {
       Column({ space: 4 }) {
         Text('提醒批量管理').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
         Text('批量修改多个订阅的提醒设置').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
-      }.width('100%').padding(12).backgroundColor($r('app.color.bg_card')).borderRadius(10)
+      }.width('100%').padding(12).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.bg_card')).borderRadius(10)
         .onClick(() => router.pushUrl({ url: 'pages/ReminderBatchPage' }))
       Row({ space: 8 }) {
         TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
         Text(':').fontColor($r('app.color.text_primary')).maxLines(1)
         TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
-      }
-      Text('提醒').fontColor($r('app.color.text_primary')).maxLines(1)
+      }.width('100%').justifyContent(FlexAlign.Start)
+      Text('提醒').fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
       Button(this.calendarTestLoading ? '正在测试日历同步…' : '测试日历同步').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
       Row() {
         Text('系统通知权限').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
