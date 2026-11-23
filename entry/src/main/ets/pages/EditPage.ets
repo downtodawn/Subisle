@@ -9,6 +9,7 @@ import { CalendarSyncService } from '../service/CalendarSyncService';
 import { AppStore } from '../state/AppStore';
 
 const PRESET_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行'];
+const PRESET_EMOJIS: string[] = ['🎵','🎬','🎮','📚','☁️','🛒','💬','⚽','🍜','✈️','🏠','💊','📱','💻','🎧','📺','🎨','📷','🔧','🚗','💳','💰','🎁','☕','🍔','🏋️','🎓','📰','🌍','🔒','⚡','💡','🎯','🎭','🎸','🥁','🎹','🎤','📦','🛡️'];
 
 @Entry
 @ComponentV2
@@ -183,7 +184,7 @@ struct EditPage {
               ForEach(['DAY','WEEK','MONTH','YEAR'], (u: string) => { Text(u === 'DAY' ? '天' : (u === 'WEEK' ? '周' : (u === 'MONTH' ? '月' : '年'))).fontSize(13).fontColor(this.cycleUnit === u ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.cycleUnit === u ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6 }).maxLines(1).onClick(() => { this.cycleUnit = u as CycleUnit; }); }, (u: string) => u)
             }.width('100%').justifyContent(FlexAlign.Start)
             this.sectionTitle('分类')
-            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+            Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Start }) {
               ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','旅游/出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
             }.width('100%')
             this.sectionTitle('付款方式')
@@ -272,7 +273,13 @@ struct EditPage {
                 }
               }.layoutWeight(1)
             } else if (this.iconTab === 1) {
-              Text('敬请期待').fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Center).layoutWeight(1)
+                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                ForEach(PRESET_EMOJIS, (emoji: string) => {
+                  Text(emoji).fontSize(26).width(46).height(46).textAlign(TextAlign.Center).borderRadius(10)
+                    .backgroundColor($r('app.color.bg_page')).margin({ right: 6, bottom: 6 })
+                    .onClick(() => { this.iconValue = emoji; this.iconTextInput = emoji; this.presetKey = ''; this.iconPickerOpen = false; })
+                }, (emoji: string) => emoji)
+              }.width('100%')
             } else {
               Text(this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase()).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(72).height(72).textAlign(TextAlign.Center).borderRadius(18).backgroundColor(this.iconColor).alignSelf(ItemAlign.Center)
               TextInput({ text: this.iconTextInput, placeholder: '输入 1-2 个字符' }).maxLength(2).fontSize(15)
