@@ -277,4 +277,28 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 |---|---|---|---|
 | 1 | 三项指标全 0 | 🔴 | @Builder 值传递不重绘 → 内联 |
 | 2 | 保存订阅后首页不刷新 | 🔴 | EditPage 调 AppStore.reloadAll() |
-| 3 | 图标弹窗分组标题 
+| 3 | 图标弹窗分组标题
+
+## 2026-11-24 00:20-00:25 继续修（第2轮续）
+
+### 修复：平板限宽过小
+
+**问题**：年视图内容被压成一条（maxWidth 1000 在 2800px 平板上太小）
+
+**修法**：4 个页面 maxWidth 1000 → 2000
+
+**验证**：内容占满屏宽，正常显示 ✅
+
+### 🔑 重要调试知识（写进 TODO，以后别再踩）
+
+**App 实际数据库路径**：
+```
+/data/app/el2/100/database/com.subnook.harmony/rdb/subnook.db          ← App 实际用的（applicationContext）
+/data/app/el2/100/database/com.subnook.harmony/entry/rdb/subnook.db    ← 废弃的（EntryAbility context）
+```
+
+**原因**：AppStore.init 用 `context.getApplicationContext()` 拿 RDB，所以落在应用级路径。
+之前一直往 entry/rdb/ 插数据，App 读不到 —— 白折腾半小时。
+
+**验证方法**：往两个库都查，看哪个有 App 创建的数据。
+
