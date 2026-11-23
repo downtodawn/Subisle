@@ -244,7 +244,7 @@ struct EditPage {
               }, (tab: string) => tab)
             }.width('100%')
             if (this.iconTab === 0) {
-              TextInput({ text: this.iconSearch, placeholder: '搜索品牌' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onChange((value: string) => { this.iconSearch = value; })
+              TextInput({ text: this.iconSearch, placeholder: '搜索品牌' }).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_page')).border({ width: 1, color: $r('app.color.bg_card') }).onChange((value: string) => { this.iconSearch = value; })
               Scroll() {
                 Column() {
                   if (this.iconSearch.trim().length > 0) {
