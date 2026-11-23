@@ -76,3 +76,37 @@
 | 30 | **提醒批量管理未真机验证** | ReminderBatchPage 已建，但没测过多选+批量应用 | 可能状态不同步 | 真机验收时测 |
 | 31 | **毛玻璃未验证** | B8 正在第 6 批做，可能失败 | 视觉差一点 | 看第 6 批结果 |
 
+---
+
+## Bug 修复记录（2026-11-23 19:30-20:15）
+
+### 已修复（5 个）
+
+| # | 问题 | 严重性 | 修法 | commit |
+|---|---|---|---|---|
+| 1 | **JSON 导入中文乱码** | 🔴 严重 | `String.fromCharCode` → `fs.readTextSync`（UTF-8）| bda4c38 |
+| 2 | **数据库版本升级 DROP 丢数据** | 🔴 严重 | 改渐进式迁移（ALTER TABLE ADD COLUMN）| f395135 |
+| 3 | **备份导入先删后插，中途失败丢数据** | 🔴 严重 | 先完整校验 → 事务删除+插入（失败回滚）| f395135 |
+| 4 | **Canvas 触摸 touches 空数组越界** | 🟡 中等 | 加 `event.touches.length > 0` 检查 | 852ed1a |
+| 5 | **Promise 未捕获（3 处）** | 🟡 中等 | PaymentDao.getAll / store.init / loadSort 都加 .catch | 852ed1a |
+
+### 未修复（2 个轻微，留待后续）
+
+| # | 问题 | 文件 | 说明 |
+|---|---|---|---|
+| 32 | `Record<string, Object>` 用了 Object | RatesManager.ets:35 | ArkTS 规范建议用明确 interface，不影响运行 |
+| 33 | `PRESET_CATEGORIES` 声明未使用 | EditPage.ets:10 | 死代码，删掉即可 |
+
+### 已知遗留（之前登记的）
+
+| # | 项 | 说明 |
+|---|---|---|
+| 34 | ArkTS 编译 WARN（SettingsManager） | clean build 时出现，增量时消失，不影响运行 |
+| 35 | 设计图标 Tab 敬请期待 | 需要设计资源 |
+
+### 本次修复过程中的教训
+
+**Codex 处理大量中文编辑时会编码损坏（UTF-8 → GBK 混用）**
+- 第 10 批一次改 6 个文件 → 5 个文件中文损坏（Index 文件 106 个坏字符）
+- 对策：分小批次（每次 1-2 个文件）+ 关键改动自己用 Node 精确改
+
