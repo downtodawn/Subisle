@@ -18,6 +18,8 @@ struct EditPage {
   @Local remindDaysText: string = '3';
   @Local note: string = '';
   @Local loaded: boolean = false;
+  /** 用户选的扣款日（epochDay），0 表示未选（用默认推算） */
+  @Local nextBillingEpoch: number = 0;
   private item: SubscriptionItem = new SubscriptionItem();
   private editId: number = 0;
 
@@ -38,7 +40,7 @@ struct EditPage {
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
       this.category = found.category; this.payMethod = found.payMethod;
       this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;
-        this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note;
+        this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note; this.nextBillingEpoch = found.nextBillingDay;
       }
     } catch (e) {
       console.error('加载订阅失败:', JSON.stringify(e));
@@ -63,6 +65,13 @@ struct EditPage {
     Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).margin({ top: 12, bottom: 6 });
   }
 
+  /** 计算当前应显示的扣款日（优先用户选的，否则按周期推算） */
+  private effectiveNextDate(): LocalDateLite {
+    if (this.nextBillingEpoch > 0) return LocalDateLite.fromEpochDay(this.nextBillingEpoch);
+    if (this.editId > 0) return LocalDateLite.fromEpochDay(this.item.nextBillingDay);
+    return this.shiftDate(LocalDateLite.today(), Math.max(1, Number(this.cycleCountText) || 1), this.cycleUnit);
+  }
+
   private async save(): Promise<void> {
     if (this.name.trim().length === 0) return;
     const today = LocalDateLite.today();
@@ -70,7 +79,9 @@ struct EditPage {
     this.item.name = this.name.trim(); this.item.amount = Math.max(0, Number(this.amountText) || 0);
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
     this.item.anchorDay = today.day;
-    const next = this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : this.shiftDate(today, count, this.cycleUnit);
+    const next = this.nextBillingEpoch > 0
+      ? LocalDateLite.fromEpochDay(this.nextBillingEpoch)
+      : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : this.shiftDate(today, count, this.cycleUnit));
     this.item.nextBillingDay = next.toEpochDay();
     this.item.category = this.category; this.item.payMethod = this.payMethod;
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
@@ -109,27 +120,35 @@ struct EditPage {
             this.sectionTitle('金额与币种')
             Row({ space: 8 }) {
               TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1).onChange((value: string) => { this.amountText = value; })
-              Row({ space: 5 }) { this.selectedChip('CNY', this.currency === 'CNY', () => { this.currency = 'CNY'; }); this.selectedChip('HKD', this.currency === 'HKD', () => { this.currency = 'HKD'; }); this.selectedChip('USD', this.currency === 'USD', () => { this.currency = 'USD'; }); }
+              Row({ space: 0 }) { ForEach(['CNY','HKD','USD'], (cur: string) => { Text(cur).fontSize(13).fontColor(this.currency === cur ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === cur ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 10, right: 10, top: 8, bottom: 8 }).margin({ right: 4 }).maxLines(1).onClick(() => { this.currency = cur; }); }, (cur: string) => cur) }
             }
             this.sectionTitle('周期')
             Row({ space: 8 }) {
               TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })
-              this.selectedChip('天', this.cycleUnit === 'DAY', () => { this.cycleUnit = 'DAY'; }); this.selectedChip('周', this.cycleUnit === 'WEEK', () => { this.cycleUnit = 'WEEK'; });
-              this.selectedChip('月', this.cycleUnit === 'MONTH', () => { this.cycleUnit = 'MONTH'; }); this.selectedChip('年', this.cycleUnit === 'YEAR', () => { this.cycleUnit = 'YEAR'; });
+              ForEach(['DAY','WEEK','MONTH','YEAR'], (u: string) => { Text(u === 'DAY' ? '天' : (u === 'WEEK' ? '周' : (u === 'MONTH' ? '月' : '年'))).fontSize(13).fontColor(this.cycleUnit === u ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.cycleUnit === u ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6 }).maxLines(1).onClick(() => { this.cycleUnit = u as CycleUnit; }); }, (u: string) => u)
             }
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-              this.selectedChip('影音', this.category === '影音', () => { this.category = '影音'; }); this.selectedChip('软件', this.category === '软件', () => { this.category = '软件'; });
-              this.selectedChip('生活', this.category === '生活', () => { this.category = '生活'; }); this.selectedChip('游戏', this.category === '游戏', () => { this.category = '游戏'; }); this.selectedChip('其他', this.category === '其他', () => { this.category = '其他'; });
+              ForEach(['影音','软件','生活','游戏','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
             }.width('100%')
             this.sectionTitle('付款方式')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-              this.selectedChip('信用卡', this.payMethod === '信用卡', () => { this.payMethod = '信用卡'; }); this.selectedChip('支付宝', this.payMethod === '支付宝', () => { this.payMethod = '支付宝'; });
-              this.selectedChip('微信', this.payMethod === '微信', () => { this.payMethod = '微信'; }); this.selectedChip('银行卡', this.payMethod === '银行卡', () => { this.payMethod = '银行卡'; }); this.selectedChip('其他', this.payMethod === '其他', () => { this.payMethod = '其他'; });
+              ForEach(['信用卡','支付宝','微信','银行卡','其他'], (pm: string) => { Text(pm).fontSize(13).fontColor(this.payMethod === pm ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.payMethod === pm ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.payMethod = pm; }); }, (pm: string) => pm)
             }.width('100%')
             this.sectionTitle('下次扣款')
-            Text(this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString() : this.shiftDate(LocalDateLite.today(), Math.max(1, Number(this.cycleCountText) || 1), this.cycleUnit).toIsoString())
+            Text(this.effectiveNextDate().toIsoString() + '  ▸')
               .fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1).padding(14).width('100%').backgroundColor($r('app.color.bg_card')).borderRadius(10)
+              .onClick(() => {
+                const cur = this.effectiveNextDate();
+                DatePickerDialog.show({
+                  start: new Date(2000, 0, 1),
+                  end: new Date(2100, 11, 31),
+                  selected: new Date(cur.year, cur.month - 1, cur.day),
+                  onDateAccept: (value: Date) => {
+                    this.nextBillingEpoch = new LocalDateLite(value.getFullYear(), value.getMonth() + 1, value.getDate()).toEpochDay();
+                  }
+                });
+              })
             Row() {
               Text('自动续费').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
               Toggle({ type: ToggleType.Switch, isOn: this.autoRenew }).onChange((value: boolean) => { this.autoRenew = value; })

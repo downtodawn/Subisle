@@ -1,5 +1,5 @@
 ﻿import router from '@ohos.router';
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { AppSettings, SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { BackupManager } from '../data/BackupManager';
 import { DatabaseHelper } from '../data/DatabaseHelper';
@@ -26,6 +26,22 @@ struct SettingsPage {
   private async saveCurrency(value: string): Promise<void> {
     if (this.manager !== null) { await this.manager.setCurrency(value); this.currency = value; }
   }
+  /** 保存主题并立即应用（必须调 setColorMode 才会真的切深浅色） */
+  private async saveTheme(value: string): Promise<void> {
+    this.theme = value as ThemeMode;
+    if (this.manager !== null) {
+      await this.manager.setTheme(value as ThemeMode);
+    }
+    const appCtx = this.context().getApplicationContext();
+    if (value === 'LIGHT') {
+      appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    } else if (value === 'DARK') {
+      appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+    } else {
+      appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+    }
+  }
+
   private async saveTime(): Promise<void> {
     if (this.manager !== null) await this.manager.setNotifyTime(Number(this.hourText) || 0, Number(this.minuteText) || 0);
   }
@@ -46,7 +62,7 @@ struct SettingsPage {
     Column({ space: 14 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); Text('返回').fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back()); }
       Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
-      Row({ space: 8 }) { this.currencyChoice('CNY'); this.currencyChoice('HKD'); this.currencyChoice('USD'); }
+      Row({ space: 0 }) { ForEach(['CNY','HKD','USD'], (cur: string) => { Text(cur).fontColor(this.currency === cur ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === cur ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveCurrency(cur); }); }, (cur: string) => cur) }
       Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 8 }) {
         TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
@@ -54,7 +70,7 @@ struct SettingsPage {
         TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
       }
       Text('主题').fontColor($r('app.color.text_primary')).maxLines(1)
-      Row({ space: 8 }) { this.themeChoice('SYSTEM', '跟随系统'); this.themeChoice('LIGHT', '浅色'); this.themeChoice('DARK', '深色'); }
+      Row({ space: 0 }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontColor(this.theme === opt.v ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding(9).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
       TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
       Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())

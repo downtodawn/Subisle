@@ -1,5 +1,6 @@
-import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
+import { SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
 import { RenewalRuntime } from '../service/RenewalRuntime';
@@ -10,10 +11,30 @@ const DOMAIN = 0x0000;
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+    // 启动时应用用户上次选的主题（不然重启就丢了）
+    this.applySavedTheme();
   }
 
   onDestroy(): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
+  }
+
+  /** 读取已保存的主题并应用 */
+  private async applySavedTheme(): Promise<void> {
+    try {
+      const manager = await SettingsManager.create(this.context);
+      const settings = await manager.get();
+      const mode: ThemeMode = settings.theme;
+      if (mode === 'LIGHT') {
+        this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+      } else if (mode === 'DARK') {
+        this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+      } else {
+        this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      }
+    } catch (e) {
+      hilog.error(DOMAIN, 'Subnook', '应用主题失败');
+    }
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
