@@ -22,6 +22,7 @@ export struct StatsPage {
   @Local selectedBar: number = 0;
   @Local viewMode: string = '月';
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  @Local catCanvasWidth: number = 360;
   private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   @Local canvasWidth: number = 360;
   private palette: string[] = ['#0F9D8A', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6', '#8B5CF6', '#EF4444', '#64748B'];
@@ -135,13 +136,15 @@ export struct StatsPage {
   private categoryTotal(): number { return this.monthlyAvg(); }
   private drawCategory(): void {
     const names = this.categories(); const total = this.categoryTotal();
-    this.categoryCanvas.clearRect(0, 0, 360, 170);
+    const w = this.catCanvasWidth > 60 ? this.catCanvasWidth : 360;
+    const cx = w / 2; const cy = 85; const r = 56;
+    this.categoryCanvas.clearRect(0, 0, w, 170);
     if (total <= 0) return;
     let angle = -Math.PI / 2;
     names.forEach((name: string, index: number) => {
       const value = this.categoryCost(name); if (value <= 0) return;
       const next = angle + value / total * Math.PI * 2;
-      this.categoryCanvas.beginPath(); this.categoryCanvas.arc(180, 85, 56, angle, next);
+      this.categoryCanvas.beginPath(); this.categoryCanvas.arc(cx, cy, r, angle, next);
       this.categoryCanvas.lineWidth = 22; this.categoryCanvas.strokeStyle = this.palette[index % this.palette.length];
       this.categoryCanvas.stroke(); angle = next;
     });
@@ -243,7 +246,8 @@ export struct StatsPage {
         }
         Text(this.viewMode === '年' ? '分类占比（按活跃订阅年成本）' : '分类占比（按活跃订阅月均成本）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
         Stack({ alignContent: Alignment.Center }) {
-          Canvas(this.categoryCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawCategory());
+          Canvas(this.categoryCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onAreaChange((_o: Area, nw: Area) => { const w = Number(nw.width); if (w > 60 && Math.abs(w - this.catCanvasWidth) > 4) { this.catCanvasWidth = w; this.drawCategory(); } })
+            .onReady(() => this.drawCategory());
           Text(this.money(this.categoryTotal())).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
         }.width('100%').height(170)
         ForEach(this.categories(), (name: string, index: number) => {
