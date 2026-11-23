@@ -1,5 +1,6 @@
 ﻿import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
+import { CalendarSyncService } from '../service/CalendarSyncService';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { SummaryPeriod, SettingsManager, SortOrder } from '../data/SettingsManager';
@@ -48,7 +49,14 @@ struct Index {
   }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
-  private deleteItem(id: number): void { SubscriptionDao.deleteById(this.context(), id); }
+  private async deleteItem(id: number): Promise<void> {
+    const item = await SubscriptionDao.get(this.context(), id);
+    if (item !== null && item.calendarEventId.length > 0) {
+      try { await CalendarSyncService.removeBillEvent(this.context(), item.calendarEventId); }
+      catch (calendarError) { console.error('删除系统日历事件失败:', JSON.stringify(calendarError)); }
+    }
+    await SubscriptionDao.deleteById(this.context(), id);
+  }
   private async confirmPaid(id: number): Promise<void> {
     await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id); await this.store.reloadAll();
   }

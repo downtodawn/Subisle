@@ -1,132 +1,155 @@
 # Subnook 鸿蒙移植 · 阶段进度
 
-> 最后更新：2026-11-23 03:16
-> 执行方式：DSH 主控 + Codex 编码，无人值守过夜推进
+> 最后更新：2026-11-23 18:22
+> 执行方式：DSH 主控 + Codex 编码
 
 ## 总览
 
-| 阶段 | 内容 | 状态 | commit | 验证 |
-|---|---|---|---|---|
-| **阶段 0** | 环境 + 空壳 | ✅ 完成 | - | 真机 Hello World |
-| **阶段 1** | 数据库 + 极简列表 | ✅ 完成 | bbf1454 | 真机验证 |
-| **阶段 2** | domain 业务逻辑 + 数据层 | ✅ 完成 | bbf1454 | Node 单测 19/19 |
-| **阶段 3** | 首页 + 编辑页 | ✅ 完成 | e1a781b | 编译 + 逻辑审查 |
-| **阶段 4** | 统计/日历/设置/备份 | ✅ 完成 | c7e0227 | 编译 + flush 检查 |
-| **阶段 5** | 通知/调度/前台补偿 | ✅ 完成 | fdcbe7c | 编译 + 配置审查 |
-| **阶段 5b** | 桌面卡片 | ✅ 完成 | pending | 编译 + 配置审查 |
-| **阶段 6** | 打磨（图标/深色模式） | ⏸ 未做 | - | - |
-
-## 各阶段详情
-
-### 阶段 1-2（用户已完成，5% 额度）
-
-**已完成文件：**
-```
-utils/LocalDateLite.ets        79 行   纯整数公历算法（Howard Hinnant）
-data/DatabaseHelper.ets       134 行   RDB 单例 + 外键 + WAL + 事件派发
-data/SettingsManager.ets       90 行   preferences（每次写都 flush）
-data/RatesManager.ets          53 行   汇率（内置基准值）
-data/models/PaymentItem.ets    14 行
-data/models/TopUpItem.ets       9 行
-data/dao/SubscriptionDao.ets  185 行   含 clone() 方法
-data/dao/PaymentDao.ets        74 行
-data/dao/TopUpDao.ets          50 行
-domain/Billing.ets             94 行   周期推进 + occurrences
-domain/Balance.ets             50 行   预付余额
-domain/Installments.ets       178 行   分期计算
-domain/RenewalProcessor.ets   130 行   续费处理
-state/AppStore.ets             84 行   @ObservedV2 全局状态
-```
-
-**验证结果：**
-```
-✅ Node 单测 19/19 通过（anchorDay 防漂移、epochDay 往返、闰年）
-✅ 真机：数据库 v1→v7 重建成功，能插入数据
-✅ 编译通过
-```
-
-### 阶段 3（02:53-02:58，271 秒，65,789 tokens）
-
-**新增：**
-```
-components/SubIcon.ets          14 行   彩色圆角图标
-components/SubscriptionCard.ets 41 行   订阅卡片
-components/SummaryHeader.ets    31 行   顶部汇总
-pages/EditPage.ets             142 行   新增/编辑表单
-pages/Index.ets                 67 行   首页（改造）
-```
-
-**验收：**
-```
-✅ 编译通过
-✅ 保存逻辑：校验 → 计算下次扣款日 → DAO 写入 → 返回
-✅ 用 Billing.daysUntil/dueText 精确计算
-✅ 显式 fontColor、layoutWeight、V2 状态
-```
-
-### 阶段 4（02:59-03:02，185 秒，54,153 tokens）
-
-**新增：**
-```
-pages/SettingsPage.ets          63 行   币种/提醒时间/主题/导出导入/清空
-data/BackupManager.ets          42 行   JSON 导出导入（fs API）
-pages/StatsPage.ets             41 行   分类环图 + 趋势柱（Canvas）
-pages/CalendarPage.ets          46 行   月历网格
-pages/Index.ets                 82 行   加底部 4 个入口
-```
-
-**验收：**
-```
-✅ 编译通过
-✅ SettingsManager 每次写操作 await flush()
-✅ BackupManager 用 try/finally 关闭文件
-⚠️ 统计趋势图是示意柱形（不是真实数据）
-⚠️ 日历只显示下次扣款日（未展开重复账期）
-```
-
-### 阶段 5（03:02-03:15，含超时排查，约 2% 额度）
-
-**新增：**
-```
-service/NotificationService.ets  通知服务
-service/Scheduler.ets            workScheduler 调度
-service/RenewalRuntime.ets       续费运行时（DAO 适配）
-work/RenewalWorkAbility.ets      后台任务 ExtensionAbility
-```
-
-**改动：**
-```
-entryability/EntryAbility.ets    onForeground 调 RenewalProcessor.runAll() + Scheduler
-module.json5                     加权限 + workScheduler ExtensionAbility
-domain/RenewalProcessor.ets      修 Object.assign → clone()
-data/dao/SubscriptionDao.ets     加 clone() 方法（37 字段显式复制）
-```
-
-**验收：**
-```
-✅ 编译通过
-✅ module.json5 权限正确（NOTIFICATION_CONTROLLER + PUBLISH_AGENT_REMINDER）
-✅ onForeground 前台补偿已接（最可靠的兜底）
-❌ 桌面卡片未做（本阶段 5b 补）
-```
-
-## 遇到的问题与修复
-
-| # | 问题 | 修复 | 耗时 |
+| 阶段 | 内容 | 状态 | commit |
 |---|---|---|---|
-| 1 | Codex 用 3 参数 `getRdbStore(context, config, DB_VERSION)` | 改成 2 参数 + `rdb.version = N` | 5 分钟 |
-| 2 | `DROP TABLE` 每次启动都执行 | 改成只在 version 变化时 | 5 分钟 |
-| 3 | ArkTS 禁用 `Object.assign` | 给 SubscriptionItem 加 `clone()` | 5 分钟 |
-| 4 | Codex 调用被 shell 5 分钟超时中断 | 后续改用 `run_in_background: true` | 10 分钟排查 |
+| 阶段 0 | 环境 + 空壳 | ✅ | - |
+| 阶段 1 | 数据库 + 极简列表 | ✅ | bbf1454 |
+| 阶段 2 | domain + 数据层 | ✅ | bbf1454 |
+| 阶段 3 | 首页 + 编辑页（初版） | ✅ | e1a781b |
+| 阶段 4 | 统计/日历/设置/备份（初版） | ✅ | c7e0227 |
+| 阶段 5 | 通知/调度/卡片 | ✅ | 7e6bbd5 |
+| 阶段 6 | 安全区 + 深色模式 | ✅ | 55c8ebb |
+| 阶段 7 | 核心交互（付款/跳过/撤销） | ✅ | 116b624 |
+| 阶段 8 | 统计真实数据 + 排序 | ✅ | 6026844 |
+| 阶段 9 | 日历统计合并 | ✅ | e708eef |
+| **P0-1** | 业务字典（6币种/5付款/11分类/26预设） | ✅ | f48cc18 |
+| **P0-2** | 紫色渐变卡 + 胶囊导航 + 占比条 + 三指标 + 筛选 | ✅ | 693a223 |
+| **P0-3** | 编辑页图标选择弹层 + 搜索自定义 + 续费副标题 | ✅ | 83c0349 |
+| **P0-4** | 统计页修复历史账单日 bug | ✅ | 已提交 |
+| **P1** | 系统日历同步 + 提醒批量管理 | 🔄 进行中 | - |
+
+## P0 完成详情（18:05-18:20，15 分钟）
+
+### 批次 1（18:05-18:09）业务字典
+
+**新建：**
+```
+data/Currencies.ets    29 行   6 种货币 + formatAmount + currencyName
+data/Presets.ets       39 行   26 个预设软件（品牌色 + 首字）
+```
+
+**修改：**
+```
+pages/EditPage.ets        174 行   分类11个/付款5种/币种6种
+pages/SettingsPage.ets     84 行   显示币种
+data/RatesManager.ets      53 行   补 TWD/SGD 汇率
+```
+
+**验证：**
+```
+✅ 6 种货币全对（含 JPY decimals:0）
+✅ 26 个预设软件全对
+✅ 11 分类（含「旅游/出行」斜杠）
+✅ 5 付款方式
+✅ 编译通过
+```
+
+### 批次 2（18:10-18:15）全局视觉 + 首页
+
+**修改：**
+```
+pages/Index.ets                      117 行  首页结构+筛选+悬浮导航
+components/SummaryHeader.ets         121 行  渐变卡+周期+币种+占比条+三指标
+components/SubscriptionCard.ets       49 行  金额格式化+周期文字
+resources/base/element/color.json     46 行  紫色强调色
+```
+
+**关键实现：**
+```typescript
+// 紫色渐变卡
+.linearGradient({ angle: 135, colors: [['#A855F7', 0], ['#6366F1', 1]] })
+.borderRadius(24).shadow({ radius: 20, color: '#4F46E5', offsetY: 8 })
+
+// 底部胶囊导航
+Stack({ alignContent: Alignment.Bottom })
+
+// 三项指标
+future30()      // Σ upcomingCost(today, today+29)
+yearly()        // Σ periodCost(SUBS, YEAR) + Σ upcomingCost(INST, today, today+1年)
+subscriptionsCount() / installmentCount()
+
+// 彩色占比条
+share(item)     // 占比百分比
+ranked()        // 排序
+color(item)     // 订阅颜色
+```
+
+**验证：**
+```
+✅ 紫色渐变卡（linearGradient）
+✅ 胶囊导航（Stack 底部）
+✅ CalendarPage 已删 + 路由已清
+✅ 占比条 + 前3图例
+✅ 三项指标
+✅ 筛选标签（全部/自动/手动，ForEach）
+⚠️ C5 简化：汇率时间显示「内置参考汇率」（RatesManager 没暴露 updatedAt）
+```
+
+### 批次 3（18:15-18:18）编辑页
+
+**修改：**
+```
+pages/EditPage.ets  +67 行  图标选择弹层 + 26预设搜索 + 自定义 + 文字图标+6背景色
+```
+
+**验证：**
+```
+✅ D1 图标选择弹层
+✅ D2 搜索无匹配 → 自定义名称
+✅ D4 自动续费副标题
+✅ G4/G6 已确认（主题实现，无旧项）
+⚠️ 简化：预设图标未按分类分组（四列平铺）
+```
+
+### 批次 4（18:18-18:20）统计页修 bug
+
+**修改：**
+```
+pages/StatsPage.ets  修正 predictedOn
+```
+
+**关键修复：**
+```typescript
+private predictedOn(date: LocalDateLite): SubscriptionItem[] {
+  const epoch = date.toEpochDay();
+  return this.activeSubs().filter((sub: SubscriptionItem) =>
+    epoch >= sub.nextBillingDay &&                    // ← 新增：只算未来
+    Billing.occurrences(sub, date, date).length > 0
+  );
+}
+```
+
+**验证：**
+```
+✅ F3-1 历史账单日 bug 修复
+✅ F1 切月只联动 F2/F3/F4
+✅ F5/F6/F7 符合要求
+✅ 金额统一 formatAmount
+```
 
 ## 额度消耗
 
-| 时间点 | 已用 | 阶段 |
+| 时间 | 已用 | 说明 |
 |---|---|---|
-| 02:52 开工 | 5% | （阶段 1-2 是用户手动调的）|
-| 02:58 | 7% | 阶段 3 完成 |
-| 03:02 | 8% | 阶段 4 完成 |
-| 03:15 | 10% | 阶段 5 完成 |
-| 现在 | 10% | 阶段 5b 进行中 |
+| 18:05 开工 | 19% | - |
+| 18:20 P0 完成 | 待查 | 4 批 Codex 调用 |
 
-**结论：额度充裕，剩余 90%**
+## 待做（P1/P2）
+
+```
+P1：B8 毛玻璃 + D3 相册 + D5 系统日历 + G2/G3/G5 + G7 提醒批量管理
+P2：年视图 + 分类点击跳转
+```
+
+## 已知简化项
+
+| # | 项 | 原因 | 影响 |
+|---|---|---|---|
+| 1 | C5 汇率时间显示「内置参考汇率」 | RatesManager 未暴露 updatedAt | 看不到真实更新时间 |
+| 2 | 预设图标未分类分组 | 四列平铺，数据顺序 | 视觉不够整齐 |
+| 3 | 图标选择的设计图标 Tab | 暂显示「敬请期待」 | P1 补 |

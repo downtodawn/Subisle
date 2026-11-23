@@ -45,6 +45,8 @@ export class SubscriptionItem {
   @Trace instPaidOffDay: number | null = null;
   @Trace balance: number = 0;
   @Trace payMethodNote: string = '';
+  @Trace syncToCalendar: boolean = false;
+  @Trace calendarEventId: string = '';
 
   /** 深拷贝（ArkTS 禁用 Object.assign，用显式字段复制） */
   clone(): SubscriptionItem {
@@ -85,6 +87,8 @@ export class SubscriptionItem {
     d.instPaidOffDay = this.instPaidOffDay;
     d.balance = this.balance;
     d.payMethodNote = this.payMethodNote;
+    d.syncToCalendar = this.syncToCalendar;
+    d.calendarEventId = this.calendarEventId;
     d.categoryNote = this.categoryNote;
     return d;
   }
@@ -155,7 +159,8 @@ export class SubscriptionDao {
       'instMethod': item.instMethod, 'instFirstAmount': item.instFirstAmount, 'instStartDay': item.instStartDay,
       'instTermOffset': item.instTermOffset, 'instPaidBefore': item.instPaidBefore,
       'instPrincipalBefore': item.instPrincipalBefore, 'instPaidOffDay': item.instPaidOffDay,
-      'balance': item.balance, 'payMethodNote': item.payMethodNote, 'categoryNote': item.categoryNote
+      'balance': item.balance, 'payMethodNote': item.payMethodNote, 'categoryNote': item.categoryNote,
+      'syncToCalendar': item.syncToCalendar ? 1 : 0, 'calendarEventId': item.calendarEventId
     };
     if (includeId) bucket['id'] = item.id;
     return bucket;
@@ -186,6 +191,8 @@ export class SubscriptionDao {
     const paidOffIndex = rs.getColumnIndex('instPaidOffDay'); item.instPaidOffDay = rs.isColumnNull(paidOffIndex) ? null : rs.getLong(paidOffIndex);
     item.balance = rs.getDouble(rs.getColumnIndex('balance')); item.payMethodNote = rs.getString(rs.getColumnIndex('payMethodNote'));
     item.categoryNote = rs.getString(rs.getColumnIndex('categoryNote'));
+    item.syncToCalendar = rs.getLong(rs.getColumnIndex('syncToCalendar')) === 1;
+    item.calendarEventId = rs.getString(rs.getColumnIndex('calendarEventId'));
     return item;
   }
 }

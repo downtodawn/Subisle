@@ -3,6 +3,7 @@
     "pages/Index",
     "pages/EditPage",
     "pages/StatsPage",
-    "pages/SettingsPage"
+    "pages/SettingsPage",
+    "pages/ReminderBatchPage"
   ]
 }

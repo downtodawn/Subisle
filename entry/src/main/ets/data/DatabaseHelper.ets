@@ -3,7 +3,7 @@ import { common } from '@kit.AbilityKit';
 
 export type TableName = 'subscriptions' | 'payments' | 'topups';
 export type TableChangeListener = (table: TableName) => void;
-const DB_VERSION: number = 7;
+const DB_VERSION: number = 8;
 
 /**
  * RDB 数据库单例：建表 + 外键 + WAL + 表变更事件派发
@@ -85,7 +85,9 @@ export class DatabaseHelper {
       'instPaidOffDay INTEGER, ' +
       'balance REAL NOT NULL DEFAULT 0, ' +
       "categoryNote TEXT NOT NULL DEFAULT '', " +
-      "payMethodNote TEXT NOT NULL DEFAULT ''" +
+      "payMethodNote TEXT NOT NULL DEFAULT '', " +
+      'syncToCalendar INTEGER NOT NULL DEFAULT 0, ' +
+      "calendarEventId TEXT NOT NULL DEFAULT ''" +
       ');'
     );
 

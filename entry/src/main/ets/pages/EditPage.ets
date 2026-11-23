@@ -5,6 +5,7 @@ import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { SubIcon } from '../components/SubIcon';
+import { CalendarSyncService } from '../service/CalendarSyncService';
 
 @Entry
 @ComponentV2
@@ -19,6 +20,7 @@ struct EditPage {
   @Local autoRenew: boolean = true;
   @Local remindEnabled: boolean = true;
   @Local remindDaysText: string = '3';
+  @Local syncToCalendar: boolean = false;
   @Local note: string = '';
   @Local iconPickerOpen: boolean = false;
   @Local iconTab: number = 0;
@@ -51,6 +53,7 @@ struct EditPage {
       this.iconValue = found.iconValue; this.iconColor = `#${(found.color >>> 0).toString(16).slice(2)}`;
       this.presetKey = found.presetKey === null ? '' : found.presetKey;
       this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;
+      this.syncToCalendar = found.syncToCalendar;
         this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note; this.nextBillingEpoch = found.nextBillingDay;
       }
     } catch (e) {
@@ -101,8 +104,23 @@ struct EditPage {
     this.item.category = this.category; this.item.payMethod = this.payMethod;
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
     this.item.remindDaysBefore = Math.max(0, Number(this.remindDaysText) || 0);
+    this.item.syncToCalendar = this.syncToCalendar;
     this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
     try {
+      try {
+        if (this.item.syncToCalendar) {
+          if (this.item.calendarEventId.length === 0) {
+            this.item.calendarEventId = await CalendarSyncService.addBillEvent(this.context(), this.item);
+          } else {
+            await CalendarSyncService.updateBillEvent(this.context(), this.item);
+          }
+        } else if (this.item.calendarEventId.length > 0) {
+          await CalendarSyncService.removeBillEvent(this.context(), this.item.calendarEventId);
+          this.item.calendarEventId = '';
+        }
+      } catch (calendarError) {
+        console.error('同步系统日历失败:', JSON.stringify(calendarError));
+      }
       if (this.editId > 0) await SubscriptionDao.update(this.context(), this.item);
       else await SubscriptionDao.insert(this.context(), this.item);
       router.back();
@@ -185,6 +203,13 @@ struct EditPage {
               TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.remindDaysText = value; })
             }
             this.sectionTitle('备注')
+            Column() {
+              Row() {
+                Text('?????????').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+                Toggle({ type: ToggleType.Switch, isOn: this.syncToCalendar }).onChange((value: boolean) => { this.syncToCalendar = value; })
+              }.width('100%')
+              Text('????????????').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
+            }.width('100%').padding({ top: 8, bottom: 8 })
             TextArea({ text: this.note, placeholder: '可选' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).height(90).onChange((value: string) => { this.note = value; })
           }
           .width('100%').padding({ left: 16, right: 16, bottom: 24 })

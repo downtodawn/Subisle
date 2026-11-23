@@ -65,6 +65,11 @@ struct SettingsPage {
       Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
       Row({ space: 0 }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontColor(this.currency === currencyInfo.code ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).margin({ right: 6 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }
       Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)
+      Column({ space: 4 }) {
+        Text('提醒批量管理').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
+        Text('批量修改多个订阅的提醒设置').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
+      }.width('100%').padding(12).backgroundColor($r('app.color.bg_card')).borderRadius(10)
+        .onClick(() => router.pushUrl({ url: 'pages/ReminderBatchPage' }))
       Row({ space: 8 }) {
         TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
         Text(':').fontColor($r('app.color.text_primary')).maxLines(1)
