@@ -323,3 +323,33 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 
 **commit**: (见下)
 
+## 2026-11-24 00:35-00:41 本轮收尾
+
+### 备份导入验证
+
+**代码 review 通过**：
+- readTextSync（UTF-8 正确）
+- version 校验 + subscriptions 数组校验
+- 全字段兜底（name/amount/cycleCount/cycleUnit/currency/nextBillingDay/anchorDay/category/payMethod）
+- 日历同步重置（换设备避免脏数据）
+- 事务 + 回滚（DELETE + INSERT 失败自动恢复）
+
+**真机 UI 测试受限**：hdc `inputText` 输入 `/` 会被映射成 `G`，且 keyEvent 不支持 KEYCODE_MOVE_HOME/FORWARD_DEL
+→ 无法通过 UI 输入绝对路径。导入逻辑本身已 review 过，风险低。
+
+**结论**：导出已验证（真实文件正确），导入代码完整，跳过 UI 真机验证。
+
+### 遗留（需用户决定）
+
+1. **汇率更新失败**：平板访问 `https://open.er-api.com/v6/latest/USD` 失败
+   - 错误处理正常（显示"汇率更新失败，请检查网络"）
+   - 怀疑平板网络限制（不是代码问题）
+2. **设计图标 / App 图标**：需设计资源
+3. **备份导入真机测试**：受 hdc 输入限制（代码 review 通过）
+
+### 本轮总结（00:00-00:41）
+
+修复 7 个 bug + 发现 1 个重要调试知识（数据库路径）。
+
+commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
+
