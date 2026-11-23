@@ -21,7 +21,9 @@
 | **P0-2** | 紫色渐变卡 + 胶囊导航 + 占比条 + 三指标 + 筛选 | ✅ | 693a223 |
 | **P0-3** | 编辑页图标选择弹层 + 搜索自定义 + 续费副标题 | ✅ | 83c0349 |
 | **P0-4** | 统计页修复历史账单日 bug | ✅ | 已提交 |
-| **P1** | 系统日历同步 + 提醒批量管理 | 🔄 进行中 | - |
+| **P1** | 系统日历同步 + 提醒批量管理 + 毛玻璃 + 汇率时间 + 通知权限 + 导入兜底 | ✅ | 5202d51 / e86b9cb |
+| **P2** | 统计页月年视图切换 + 分类跳转首页筛选 | ✅ | f29d1f7 |
+| **优化 8** | 预设图标按分类分组 | ✅ | 55c4d0f |
 
 ## P0 完成详情（18:05-18:20，15 分钟）
 
@@ -139,11 +141,45 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 | 18:05 开工 | 19% | - |
 | 18:20 P0 完成 | 待查 | 4 批 Codex 调用 |
 
-## 待做（P1/P2）
+## P1/P2 完成情况（18:20-18:38）
+
+### 批次 5（18:20-18:26）系统日历 + 提醒批量管理 ✅
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| data/dao/SubscriptionDao.ets | 198 | +syncToCalendar +calendarEventId |
+| data/DatabaseHelper.ets | 136 | DB_VERSION 8 |
+| module.json5 | 85 | READ/WRITE_CALENDAR（reason + usedScene）|
+| string.json | 19 | 权限文案 |
+| service/CalendarSyncService.ets | 69 | 日历 CRUD（新建）|
+| pages/EditPage.ets | 264 | 同步开关 |
+| pages/Index.ets | 125 | 删除时清日历 |
+| pages/SettingsPage.ets | 89 | 批量管理入口 |
+| pages/ReminderBatchPage.ets | 107 | 多选+批量设置（新建）|
+
+### 批次 6（18:26-18:32）毛玻璃 + 汇率 + 通知 + 兜底 ✅
 
 ```
-P1：B8 毛玻璃 + D3 相册 + D5 系统日历 + G2/G3/G5 + G7 提醒批量管理
-P2：年视图 + 分类点击跳转
+✅ B8 毛玻璃（导航栏 + 卡片半透明）
+✅ G2 汇率更新时间 + 手动刷新 + 加载状态
+✅ G3 通知权限状态 + 去开启
+✅ G5 导入兜底（旧分类/付款方式 → 其他）
+```
+
+### 批次 7（18:33-18:34）P2 年视图 + 分类跳转 ✅
+
+```
+✅ StatsPage viewMode 月/年切换（年视图按年汇总，隐藏月历）
+✅ StatsPage 分类图例点击 → router.pushUrl Index + category params
+✅ Index 读 params.category + 过滤 + 可清除标签
+```
+
+### 批次 8（18:35-18:37）图标分类分组 ✅
+
+```
+✅ EditPage 图标按 AI/音乐/影视/云存储/购物/社交/游戏/学习/旅游出行 分组
+✅ 每组标题 + 四列网格
+✅ 搜索时平铺
 ```
 
 ## 已知简化项
