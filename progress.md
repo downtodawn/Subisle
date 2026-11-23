@@ -269,3 +269,12 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 · 数据库直查：`hdc shell sqlite3 /data/app/el2/100/database/com.subnook.harmony/rdb/subnook.db 'SELECT ...'`
 · 布局坐标：`hdc shell uitest dumpLayout` + 解析 attributes.bounds
 
+## 2026-11-24 00:00-00:40 自动任务第2轮 完整成果
+
+### 修复 5 个 bug
+
+| # | bug | 严重性 | 修法 |
+|---|---|---|---|
+| 1 | 三项指标全 0 | 🔴 | @Builder 值传递不重绘 → 内联 |
+| 2 | 保存订阅后首页不刷新 | 🔴 | EditPage 调 AppStore.reloadAll() |
+| 3 | 图标弹窗分组标题 
