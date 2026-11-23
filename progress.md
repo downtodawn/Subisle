@@ -189,3 +189,41 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 | 1 | C5 汇率时间显示「内置参考汇率」 | RatesManager 未暴露 updatedAt | 看不到真实更新时间 |
 | 2 | 预设图标未分类分组 | 四列平铺，数据顺序 | 视觉不够整齐 |
 | 3 | 图标选择的设计图标 Tab | 暂显示「敬请期待」 | P1 补 |
+
+---
+
+## 2026-11-23 23:40-23:46 深夜自动开发（第 1 轮）
+
+### 完成：Tabs 重构（底部导航常驻）
+
+**问题**：统计页/设置页用 router.pushUrl 打开 → 底部导航消失，用户进去出不来
+
+**修法**：
+1. StatsPage.ets: `@Entry @ComponentV2` → `@ComponentV2 export`
+2. SettingsPage.ets: 同上 + 删「返回」按钮
+3. Index.ets: 用 `Tabs + TabContent` 包 3 个页面，`.barHeight(0)` 隐藏默认 tabBar
+4. 底部导航改 `ForEach`（修复 @Builder 传值不重绘）
+5. main_pages.json: 只剩 Index / EditPage / ReminderBatchPage
+
+**验证**：真机截图确认三个 tab 都能切换，选中态正确，底部导航常驻
+
+**commit**: a595783
+
+### 真机验证成果（今晚）
+
+| 功能 | 状态 |
+|---|---|
+| 首页紫色渐变卡 | ✅ 真机确认 |
+| 币种切换按钮 | ✅ 修复后真机确认 |
+| 屎黄色（8位 hex 格式反）| ✅ 修复后真机确认 |
+| 统计页月历/汇总/环图 | ✅ 真机确认 |
+| Tab 切换 + 底部常驻 | ✅ 真机确认 |
+| **日历同步（eventId=323）** | ✅ **全链路真机验证通过** |
+| 设置页全部功能 | ✅ 真机确认 |
+
+### 遗留问题
+
+1. 🟡 平板横屏适配（内容挤左侧，右侧空白）
+2. 🟢 设计图标 Tab「敬请期待」
+3. 🟢 App 图标默认蓝色
+
