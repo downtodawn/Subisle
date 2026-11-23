@@ -29,9 +29,9 @@ struct Index {
   }
 
   private sortTitle(): string {
-    if (this.sortOrder === 'AMOUNT') return 'Amount';
-    if (this.sortOrder === 'NAME') return 'Name';
-    return 'Next due';
+    if (this.sortOrder === 'AMOUNT') return '按金额';
+    if (this.sortOrder === 'NAME') return '按名称';
+    return '按扣款日';
   }
 
   private async cycleSort(): Promise<void> {
@@ -88,7 +88,7 @@ struct Index {
         Text('Subnook').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1)
         Button('+ 添加').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.openEdit(0))
       }.width('100%')
-      Row() { Text(`Sort: ${this.sortTitle()}  next`).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.cycleSort()); }.width('100%')
+      Row() { Text(`排序：${this.sortTitle()} ▸`).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.cycleSort()); }.width('100%')
       SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period,
         onPeriodChange: (period: SummaryPeriod) => { this.period = period; } })
       if (!this.store.loaded) {
