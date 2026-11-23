@@ -38,9 +38,9 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
-    // ???????????????????
+    // 全屏布局（沉浸式状态栏）
     windowStage.getMainWindowSync().setWindowLayoutFullScreen(true);
-    // ????
+    // 输出日志
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
 
     windowStage.loadContent('pages/Index', (err) => {

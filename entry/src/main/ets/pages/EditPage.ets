@@ -221,10 +221,10 @@ struct EditPage {
             this.sectionTitle('备注')
             Column() {
               Row() {
-                Text('?????????').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+                Text('同步账单到系统日历').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
                 Toggle({ type: ToggleType.Switch, isOn: this.syncToCalendar }).onChange((value: boolean) => { this.syncToCalendar = value; })
               }.width('100%')
-              Text('????????????').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
+              Text('扣款日自动添加到系统日历，到期提醒').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
             }.width('100%').padding({ top: 8, bottom: 8 })
             TextArea({ text: this.note, placeholder: '可选' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).height(90).onChange((value: string) => { this.note = value; })
           }
