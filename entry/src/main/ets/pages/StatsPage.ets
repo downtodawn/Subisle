@@ -249,7 +249,7 @@ export struct StatsPage {
               .fontColor($r('app.color.text_secondary')).maxLines(1);
           }.onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; })
         }, (name: string) => name)
-        Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
+        Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
         Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawBars())
           .onTouch((event: TouchEvent) => {
             if (event.type === TouchType.Down && event.touches.length > 0) { const index = Math.max(0, Math.min(11, Math.floor((event.touches[0].x - 8) / 29))); this.selectedBar = index; }

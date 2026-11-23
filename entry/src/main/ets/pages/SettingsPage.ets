@@ -107,9 +107,9 @@ export struct SettingsPage {
     Scroll() {
     Column({ space: 14 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
-      Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1)
+      Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
       Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
-      Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1)
+      Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
       Column({ space: 4 }) {
         Text('提醒批量管理').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
         Text('批量修改多个订阅的提醒设置').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
@@ -127,12 +127,12 @@ export struct SettingsPage {
         Text(this.notificationEnabled ? '已开启' : '未开启').fontColor(this.notificationEnabled ? '#16A34A' : '#B91C1C').maxLines(1)
         if (!this.notificationEnabled) Button('去开启').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.enableNotifications())
       }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10).onClick(() => this.enableNotifications())
-      Text('汇率更新').fontColor($r('app.color.text_primary')).maxLines(1)
+      Text('汇率更新').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
       Row() {
         Text(this.rateTimeText()).fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1)
         Button(this.rateLoading ? '更新中…' : '立即更新汇率').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).enabled(!this.rateLoading).onClick(() => this.refreshRates())
       }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10)
-      Text('主题').fontColor($r('app.color.text_primary')).maxLines(1)
+      Text('主题').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
       Flex({ wrap: FlexWrap.Wrap }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontSize(13).fontColor(this.theme === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }.width('100%')
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
       TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
