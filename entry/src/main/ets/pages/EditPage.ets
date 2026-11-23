@@ -80,7 +80,7 @@ struct EditPage {
 
   @Builder
   private sectionTitle(title: string) {
-    Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).margin({ top: 12, bottom: 6 });
+    Text(title).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start).margin({ top: 12, bottom: 6 });
   }
 
   @Builder
