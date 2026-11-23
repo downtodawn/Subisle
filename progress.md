@@ -251,3 +251,21 @@ private predictedOn(date: LocalDateLite): SubscriptionItem[] {
 
 **commit**: (待填)
 
+### 本轮额外修复（00:00-00:35）
+
+4. **统计页点分类图例无法跳转**（🟡）
+   - 原因：`router.pushUrl('pages/Index')` 会重复压栈（Index 是 @Entry + Tabs 结构）
+   - 修法：新增 AppStorageV2 共享状态（`navTab` + `pendingCategory`）
+     - StatsPage 点分类 → `store.navTab = 0; store.pendingCategory = name`
+     - Index 用 `@Monitor('store.pendingCategory')` 消费 → 设置 categoryFilter
+   - 验证：点「AI」→ 切回首页 + 显示「✕ 分类:AI」筛选标签 ✅
+
+### 本轮 commit
+- 65ec7cb: 三指标+reloadAll+分组乱码
+- (分类跳转): AppStorageV2 导航状态
+
+### 新增调试能力（记录）
+· hdc 文字输入：`hdc shell uitest uiInput inputText <x> <y> <text>`
+· 数据库直查：`hdc shell sqlite3 /data/app/el2/100/database/com.subnook.harmony/rdb/subnook.db 'SELECT ...'`
+· 布局坐标：`hdc shell uitest dumpLayout` + 解析 attributes.bounds
+
