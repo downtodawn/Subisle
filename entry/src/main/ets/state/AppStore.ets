@@ -12,6 +12,10 @@ export class AppStore {
   @Trace subs: SubscriptionItem[] = [];
   @Trace displayCurrency: string = 'CNY';
   @Trace loaded: boolean = false;
+  /** 当前底部 tab：0=首页 1=统计 2=设置 */
+  @Trace navTab: number = 0;
+  /** 从统计页点分类图例时，暂存要筛选的分类（首页消费后清空） */
+  @Trace pendingCategory: string = '';
 
   private appContext: common.Context | null = null;
   private reloadTimer: number = -1;

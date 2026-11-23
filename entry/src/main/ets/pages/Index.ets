@@ -34,6 +34,13 @@ struct Index {
     this.store.init(context);
     this.loadSort();
   }
+  @Monitor('store.pendingCategory')
+  onPendingCategory(): void {
+    if (this.store.pendingCategory !== '') {
+      this.categoryFilter = this.store.pendingCategory;
+      this.store.pendingCategory = '';
+    }
+  }
   onPageShow(): void {
     // 从编辑页/其他页面返回时，重新加载数据（修复新增订阅后首页指标仍为 0 的问题）
     this.store.reloadAll().catch((error: BusinessError) => {
@@ -86,10 +93,10 @@ struct Index {
     if (changed) await this.store.reloadAll();
   }
   private openTab(url: string): void { router.pushUrl({ url: url }); }
-  private switchTab(index: number): void { this.currentTab = index; this.tabsController.changeIndex(index); }
+  private switchTab(index: number): void { this.store.navTab = index; this.tabsController.changeIndex(index); }
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
-    Tabs({ index: this.currentTab, controller: this.tabsController }) {
+    Tabs({ index: this.store.navTab, controller: this.tabsController }) {
       TabContent() {
       Scroll() {
         Column({ space: 14 }) {
@@ -139,11 +146,11 @@ struct Index {
       TabContent() {
         SettingsPage()
       }
-    }.barHeight(0).width('100%').height('100%').onChange((index: number) => { this.currentTab = index; })
+    }.barHeight(0).width('100%').height('100%').onChange((index: number) => { this.store.navTab = index; })
       Row({ space: 6 }) {
         ForEach(['首页', '统计', '设置'], (name: string, index: number) => {
-          Text(name).fontSize(13).fontColor(this.currentTab === index ? '#FFFFFF' : '#6B7280').textAlign(TextAlign.Center)
-            .layoutWeight(1).height(42).borderRadius(22).backgroundColor(this.currentTab === index ? '#4F46E5' : '#00FFFFFF')
+          Text(name).fontSize(13).fontColor(this.store.navTab === index ? '#FFFFFF' : '#6B7280').textAlign(TextAlign.Center)
+            .layoutWeight(1).height(42).borderRadius(22).backgroundColor(this.store.navTab === index ? '#4F46E5' : '#00FFFFFF')
             .padding({ top: 12 }).onClick(() => this.switchTab(index));
         }, (name: string) => name);
       }.width(240).height(56).padding(5).backgroundColor('#D9FFFFFF').backgroundBlurStyle(BlurStyle.Thick).borderRadius(28)

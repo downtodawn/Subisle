@@ -247,7 +247,7 @@ export struct StatsPage {
             Text(name).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
             Text(`${this.money(this.categoryCost(name))}  ${this.categoryTotal() > 0 ? (this.categoryCost(name) / this.categoryTotal() * 100).toFixed(1) : '0.0'}%`)
               .fontColor($r('app.color.text_secondary')).maxLines(1);
-          }.onClick(() => router.pushUrl({ url: 'pages/Index', params: { category: name } }))
+          }.onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; })
         }, (name: string) => name)
         Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
         Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onReady(() => this.drawBars())
