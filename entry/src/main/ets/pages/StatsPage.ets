@@ -9,14 +9,14 @@ import { LocalDateLite } from '../utils/LocalDateLite';
 @Entry
 @ComponentV2
 struct StatsPage {
-  private store: AppStore = AppStore.getInstance();
+  @Local store: AppStore = AppStore.getInstance();
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   @Local period: SummaryPeriod = 'MONTH';
 
   /** period 变化时重绘两个图表（Canvas 的 onReady 只在首次渲染触发） */
-  @Monitor('period')
-  onPeriodChanged(): void {
+  @Monitor('period', 'store.subs.length')
+  onDataChanged(): void {
     setTimeout(() => {
       this.drawCategory();
       this.drawTrend();

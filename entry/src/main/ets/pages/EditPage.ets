@@ -22,23 +22,29 @@ struct EditPage {
   private editId: number = 0;
 
   aboutToAppear(): void {
-    const params = router.getParams() as Record<string, number>;
-    this.editId = params['id'] ?? 0;
+    // getParams() 可能返回 null（比如直接打开本页时），做空值保护
+    const params: Record<string, number> | null = router.getParams() as Record<string, number> | null;
+    this.editId = (params !== null && params['id'] !== undefined) ? params['id'] : 0;
     if (this.editId > 0) this.loadItem();
     else this.loaded = true;
   }
 
   private async loadItem(): Promise<void> {
-    const found = await SubscriptionDao.get(this.context(), this.editId);
-    if (found !== null) {
+    try {
+      const found = await SubscriptionDao.get(this.context(), this.editId);
+      if (found !== null) {
       this.item = found;
       this.name = found.name; this.amountText = `${found.amount}`; this.currency = found.currency;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
       this.category = found.category; this.payMethod = found.payMethod;
       this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;
-      this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note;
+        this.remindDaysText = `${found.remindDaysBefore}`; this.note = found.note;
+      }
+    } catch (e) {
+      console.error('加载订阅失败:', JSON.stringify(e));
+    } finally {
+      this.loaded = true;
     }
-    this.loaded = true;
   }
 
   private context(): common.UIAbilityContext {
@@ -70,9 +76,13 @@ struct EditPage {
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
     this.item.remindDaysBefore = Math.max(0, Number(this.remindDaysText) || 0);
     this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
-    if (this.editId > 0) await SubscriptionDao.update(this.context(), this.item);
-    else await SubscriptionDao.insert(this.context(), this.item);
-    router.back();
+    try {
+      if (this.editId > 0) await SubscriptionDao.update(this.context(), this.item);
+      else await SubscriptionDao.insert(this.context(), this.item);
+      router.back();
+    } catch (e) {
+      console.error('保存订阅失败:', JSON.stringify(e));
+    }
   }
 
   private shiftDate(date: LocalDateLite, count: number, unit: CycleUnit): LocalDateLite {

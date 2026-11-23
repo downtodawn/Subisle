@@ -35,8 +35,12 @@ struct SettingsPage {
     catch (_e) { this.status = '导入失败，请检查文件路径和 JSON 格式'; }
   }
   private async clearData(): Promise<void> {
+    try {
     const store = await DatabaseHelper.getStore(this.context());
     await store.executeSql('DELETE FROM subscriptions;'); this.status = '订阅数据已清空';
+    } catch (e) {
+      console.error('清空数据失败:', JSON.stringify(e));
+    }
   }
   build() {
     Column({ space: 14 }) {
