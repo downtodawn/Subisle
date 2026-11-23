@@ -653,3 +653,33 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - **commits**：10 个
 - **截图**：79-96（18 张）
 
+
+## 2026-11-24 04:00 第 6 轮自动任务
+
+### ⚠️ 重要发现：hdc sqlite3 与 App 的 RDB 数据源不一致
+
+**现象**：
+- 批量提醒页显示「提前 30 天」
+- 但 hdc sqlite3 查 subscriptions 表得到 remindDaysBefore = 3
+- force-stop + 重启 App 后，App 仍显示 30
+
+**原因**：
+- PRAGMA journal_mode 返回 wal（WAL 模式）
+- 但设备上没有标准的 subnook.db-wal 文件，只有华为 RDB 自定义的 subnook.db-dwr（用 sqlite3 打开报 "file is not a database"）
+- App 的写入在 .db-dwr 里，sqlite3 读不到
+
+**影响**：
+- 以后不能用 hdc sqlite3 验证 App 数据（读到的是过期值）
+- 必须用 App 的 UI 或日志验证
+- 03:19 用 sqlite3 改的 3 实际没生效，App 里仍是 30
+
+**处置**：
+- 30 天提前提醒功能正常（只是不理想），暂不处理（避免动数据风险）
+- 如需改回 3：只能通过 App UI（但 hdc inputText 是追加、无法清空输入框）→ 需要用户手动改
+
+**本打算但撤销的改动**：给批量提醒页加 maxWidth 2000 限宽（根节点 margin auto 不生效）
+
+### 本轮状态
+- 时段：空闲（04:00）
+- 设备：有（5DCBB25806201050）
+- 编译：BUILD SUCCESSFUL
