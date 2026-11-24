@@ -211,11 +211,16 @@ struct Index {
             .padding({ top: 12 }).onClick(() => this.switchTab(index));
         }, (name: string) => name);
       }.width(240).height(56).padding(5).borderRadius(28)
+        // 方案 B：鸿蒙系统原生自适应材质（TabBar 级），先把毛玻璃用在底部导航栏
         .backgroundColor(Color.Transparent)
-        .backgroundEffect({ radius: 42, saturation: 1.55, brightness: 1.0, color: $r('app.color.glass_fill') })
+        .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
+          colorMode: ThemeColorMode.SYSTEM,
+          adaptiveColor: AdaptiveColor.DEFAULT,
+          scale: 1.0
+        })
         .clip(true)
-        .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-        .shadow({ radius: 26, color: $r('app.color.glass_shadow'), offsetY: 10 })
+        .border({ width: 0.8, color: $r('app.color.glass_stroke_nav') })
+        .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 })
         .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%')
       .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })

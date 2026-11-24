@@ -67,6 +67,10 @@
     {
       "name": "glass_shadow",
       "value": "#40000000"
+    },
+    {
+      "name": "glass_stroke_nav",
+      "value": "#24FFFFFF"
     }
   ]
 }

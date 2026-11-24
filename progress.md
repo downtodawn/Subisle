@@ -1062,3 +1062,10 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - ✅ 选服务页：搜索 → 分类 → 自定义 → 点预设自动填充（唯品会实测填入名称/图标）
 - ⚠️ **标签随滚动高亮未生效**：4 种方案（List.onScrollIndex / List.onScroll / onDidScroll / 子组件 onVisibleAreaChange + 组件化 CategoryChip）在本机都没让 activeIndex 驱动的胶囊变色；内容滚动、分区渲染都正常
   → 下轮建议：标签栏与内容改用系统 `Tabs`（barMode: Scrollable + 垂直内容），联动由框架保证；或用户接受"点标签跳转"（当前可用）
+
+## 2026-11-25 01:56-02:05 底部导航栏改用「方案 B」系统原生材质 + 阴影按规范对齐
+- 底部胶囊导航：`backgroundBlurStyle(BlurStyle.COMPONENT_THIN, { colorMode: ThemeColorMode.SYSTEM, adaptiveColor: AdaptiveColor.DEFAULT, scale: 1.0 })`
+  + `backgroundColor(Color.Transparent)` + `.clip(true)` + 0.8 描边 `glass_stroke_nav`（浅 #AAFFFFFF / 深 #24FFFFFF）+ `shadow(radius 24, offsetY 8)`
+- 阴影按规范校准：`glass_shadow` 浅色 rgba(0,0,0,0.18)=#2E000000，深色 rgba(0,0,0,0.25)=#40000000
+- 卡片仍是方案 A：`backgroundEffect({radius 36, saturation 1.5})` + 描边 `#B3FFFFFF/#26FFFFFF`
+- 真机确认：浅色/深色下导航都有玻璃高光边+投影，深色卡片不再是"糊灰"层
