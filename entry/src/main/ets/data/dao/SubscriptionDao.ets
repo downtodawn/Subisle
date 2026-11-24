@@ -134,7 +134,8 @@ export class SubscriptionDao {
     const store = await DatabaseHelper.getStore(context);
     const predicates = new relationalStore.RdbPredicates('subscriptions');
     predicates.equalTo('id', item.id);
-    const rows = await store.update(SubscriptionDao.toValuesBucket(item, true), predicates);
+    // 注意：update 的 ValuesBucket 不能带主键 id（部分设备上会静默更新 0 行）
+    const rows = await store.update(SubscriptionDao.toValuesBucket(item, false), predicates);
     if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
     return rows;
   }

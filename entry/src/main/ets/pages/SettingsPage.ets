@@ -8,6 +8,7 @@ import { RatesManager } from '../data/RatesManager';
 import { AppStore } from '../state/AppStore';
 import { notificationManager } from '@kit.NotificationKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
+import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 
 @ComponentV2
 export struct SettingsPage {
@@ -22,11 +23,26 @@ export struct SettingsPage {
   @Local calendarTestLoading: boolean = false;
   @Local showCalendarDiagnosis: boolean = false;
   @Local calendarDiagnosisLogs: string[] = [];
+  /** 最近删除里的订单数量（做角标用） */
+  @Local trashCount: number = 0;
   private manager: SettingsManager | null = null;
   /** P0-5：设置页与首页共用同一个币种状态（AppStore.displayCurrency 是 @Trace） */
   private store: AppStore = AppStore.getInstance();
 
-  aboutToAppear(): void { this.load(); this.loadNotificationState(); }
+  aboutToAppear(): void { this.load(); this.loadNotificationState(); this.loadTrashCount(); }
+
+  /** 数据变化时刷新回收站角标 */
+  @Monitor('store.reloadTick')
+  onStoreReload(): void { this.loadTrashCount(); }
+
+  private async loadTrashCount(): Promise<void> {
+    try {
+      const list: SubscriptionItem[] = await SubscriptionDao.getDeleted(this.context());
+      this.trashCount = list.length;
+    } catch (error) {
+      this.trashCount = 0;
+    }
+  }
 
   /** P0-5：首页切换币种后，设置页的选中态要跟着变（两个页面共用同一个状态） */
   @Monitor('store.displayCurrency')
@@ -225,16 +241,25 @@ export struct SettingsPage {
       // ───── 分组三：外观与数据 ─────
       this.groupTitle('外观与数据')
       Column({ space: 10 }) {
+        // 最近删除（垃圾桶）：放在「外观与数据」组最上面，带图标和数量角标
+        Row({ space: 10 }) {
+          Text('🗑').fontSize(18).maxLines(1)
+          Column({ space: 2 }) {
+            Text('最近删除').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text(this.trashCount > 0 ? `回收站里有 ${this.trashCount} 个订单，30 天后自动清除` : '回收站为空')
+              .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          if (this.trashCount > 0) {
+            Text(`${this.trashCount}`).fontSize(12).fontWeight(FontWeight.Bold).fontColor('#FFFFFF')
+              .backgroundColor('#DC2626').borderRadius(10).padding({ left: 7, right: 7, top: 2, bottom: 2 }).maxLines(1)
+          }
+          Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
+        }.width('100%').padding({ top: 4, bottom: 4 })
+          .onClick(() => router.pushUrl({ url: 'pages/TrashPage' }))
+        Divider().color($r('app.color.bg_page'))
         Text('主题').fontSize(14).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
         Flex({ wrap: FlexWrap.Wrap }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontSize(13).fontColor(this.theme === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_page')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }.width('100%')
-        Divider().color($r('app.color.bg_page'))
-        Row() {
-          Column({ space: 3 }) {
-            Text('最近删除').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text('删除的订单保留 30 天，可随时恢复').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
-          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
-        }.width('100%').onClick(() => router.pushUrl({ url: 'pages/TrashPage' }))
+
         Divider().color($r('app.color.bg_page'))
         Button('导出备份文件').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
         Button('从文件导入备份').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importPicked())

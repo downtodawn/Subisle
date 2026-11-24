@@ -88,8 +88,15 @@ export struct StatsPage {
     while (cells.length % 7 !== 0) cells.push(0);
     return cells;
   }
+  /** 只统计「未删除且有效」的订阅，垃圾桶里的订单一律不计（修统计串账） */
+  private validSubIds(): Set<number> {
+    const ids: Set<number> = new Set<number>();
+    this.activeSubs().forEach((sub: SubscriptionItem) => { ids.add(sub.id); });
+    return ids;
+  }
   private paidOn(date: LocalDateLite): PaymentItem[] {
-    return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay === date.toEpochDay());
+    const ids = this.validSubIds();
+    return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay === date.toEpochDay() && ids.has(p.subscriptionId));
   }
   private subForPayment(item: PaymentItem): SubscriptionItem | undefined {
     return this.store.subs.find((s: SubscriptionItem) => s.id === item.subscriptionId);
@@ -114,7 +121,8 @@ export struct StatsPage {
   private paidTotal(): number {
     const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
     const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay(); const rates = statsRates();
-    return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay >= from && p.billingDay <= to)
+    const ids = this.validSubIds();
+    return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
       .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
   private dueTotal(): number {
@@ -129,6 +137,13 @@ export struct StatsPage {
       sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
   }
   private money(value: number): string { return formatAmount(value, 'CNY'); }
+  /** 日历格子里用的紧凑金额：¥20、¥1.2k */
+  private money0(value: number): string {
+    if (value >= 10000) return `¥${(value / 1000).toFixed(1)}k`;
+    if (value >= 1000) return `¥${(value / 1000).toFixed(2)}k`;
+    return Number.isInteger(value) ? `¥${value}` : `¥${value.toFixed(0)}`;
+  }
+
   private compact(value: number): string {
     if (value < 1000) return `${Math.round(value)}`;
     if (value < 10000) return `${(value / 1000).toFixed(1)}k`;
@@ -219,7 +234,7 @@ export struct StatsPage {
       const x = w / 2 + Math.cos(mid) * midR;
       const y = cy + Math.sin(mid) * midR;
       this.categoryCanvas.fillStyle = '#FFFFFF';
-      this.categoryCanvas.font = 'bold 13px sans-serif';
+      this.categoryCanvas.font = 'bold 14px sans-serif';
       this.categoryCanvas.fillText(this.money(s.value), x, y);
     });
     this.drawCenter(w, cy);
@@ -248,19 +263,19 @@ export struct StatsPage {
     if (picked.length > 0) {
       const value = this.categoryCost(picked);
       this.categoryCanvas.fillStyle = this.themeColor(false);
-      this.categoryCanvas.font = '12px sans-serif';
-      this.categoryCanvas.fillText(picked, w / 2, cy - 16);
+      this.categoryCanvas.font = '13px sans-serif';
+      this.categoryCanvas.fillText(picked, w / 2, cy - 18);
       this.categoryCanvas.fillStyle = this.themeColor(true);
-      this.categoryCanvas.font = 'bold 20px sans-serif';
-      this.categoryCanvas.fillText(this.money(value), w / 2, cy + 10);
+      this.categoryCanvas.font = 'bold 26px sans-serif';
+      this.categoryCanvas.fillText(this.money(value), w / 2, cy + 12);
       return;
     }
     this.categoryCanvas.fillStyle = this.themeColor(false);
-    this.categoryCanvas.font = '12px sans-serif';
-    this.categoryCanvas.fillText(this.viewMode === '年' ? '年均支出' : '月均支出', w / 2, cy - 16);
+    this.categoryCanvas.font = '13px sans-serif';
+    this.categoryCanvas.fillText(this.viewMode === '年' ? '年均支出' : '月均支出', w / 2, cy - 18);
     this.categoryCanvas.fillStyle = this.themeColor(true);
-    this.categoryCanvas.font = 'bold 22px sans-serif';
-    this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 10);
+    this.categoryCanvas.font = 'bold 26px sans-serif';
+    this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 12);
   }
 
   /** 点圆环：命中扇区则显示该分类，再点一次恢复总额 */
@@ -287,9 +302,9 @@ export struct StatsPage {
   private legendItem(name: string) {
     Row({ space: 5 }) {
       Text('●').fontSize(10).fontColor(this.colorOf(name)).maxLines(1);
-      Text(name).fontSize(11).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+      Text(name).fontSize(13).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
       Text(`${this.money(this.categoryCost(name))} (${(this.categoryTotal() > 0 ? this.categoryCost(name) / this.categoryTotal() * 100 : 0).toFixed(1)}%)`)
-        .fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(1);
+        .fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
     }.width('100%').onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; });
   }
 
@@ -328,13 +343,24 @@ export struct StatsPage {
               Row({ space: 3 }) {
                 ForEach(this.monthCells().slice(rowIndex * 7, rowIndex * 7 + 7), (day: number, col: number) => {
                   Column({ space: 2 }) {
-                    Text(day > 0 ? `${day}` : '').fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1);
-                    Text(day > 0 && this.dailyAmount(day) > 0 ? this.compact(this.dailyAmount(day)) : '').fontSize(9)
-                      .fontColor($r('app.color.accent')).maxLines(1);
-                  }.layoutWeight(1).height(43).justifyContent(FlexAlign.Center)
-                    .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? $r('app.color.accent') : $r('app.color.bg_card')).border({ width: 0.5, color: '#33FFFFFF' })
-                    .opacity(day > 0 && this.dailyAmount(day) > 0 ? 0.15 : 1)
-                    .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(7)
+                    // 有账单：日期加深加粗；无账单：正常灰
+                    Text(day > 0 ? `${day}` : '').fontSize(12)
+                      .fontColor(day > 0 && this.dailyAmount(day) > 0 ? '#B91C1C' : $r('app.color.text_primary'))
+                      .fontWeight(day > 0 && this.dailyAmount(day) > 0 ? FontWeight.Bold : FontWeight.Normal).maxLines(1);
+                    if (day > 0) {
+                      if (this.dailyAmount(day) > 0) {
+                        // 有订阅/扣款：醒目红色金额（加粗）
+                        Text(this.money0(this.dailyAmount(day))).fontSize(10).fontWeight(FontWeight.Bold)
+                          .fontColor('#DC2626').maxLines(1);
+                      } else {
+                        // 无账单：绿色 ¥0 小字
+                        Text('¥0').fontSize(10).fontColor('#16A34A').maxLines(1);
+                      }
+                    }
+                  }.layoutWeight(1).height(46).justifyContent(FlexAlign.Center)
+                    .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? '#FEE2E2' : $r('app.color.bg_card'))
+                    .border({ width: 0.5, color: '#22000000' })
+                    .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(8)
                     .onClick(() => { if (day > 0) this.selectedDay = day; });
                 }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}`);
               }.width('100%')
@@ -369,10 +395,10 @@ export struct StatsPage {
             .onReady(() => this.drawCategory())
             .onClick((event: ClickEvent) => { this.handleRingTap(event.x, event.y); })
           Row({ space: 12 }) {
-            Column({ space: 6 }) {
+            Column({ space: 10 }) {
               ForEach(this.legendLeft(), (name: string) => { this.legendItem(name); }, (name: string) => `l_${name}`)
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-            Column({ space: 6 }) {
+            Column({ space: 10 }) {
               ForEach(this.legendRight(), (name: string) => { this.legendItem(name); }, (name: string) => `r_${name}`)
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           }.width('100%').alignItems(VerticalAlign.Top)

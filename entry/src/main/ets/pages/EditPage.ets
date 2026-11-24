@@ -9,6 +9,8 @@ import { Installments } from '../domain/Installments';
 import { TopUpDao } from '../data/dao/TopUpDao';
 import { TopUpItem } from '../data/models/TopUpItem';
 import { formatAmount } from '../data/Currencies';
+import { promptAction } from '@kit.ArkUI';
+import { BillSyncService } from '../service/BillSyncService';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { SubIcon } from '../components/SubIcon';
@@ -215,7 +217,7 @@ struct EditPage {
       }
       Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%').textAlign(TextAlign.Center)
-    }.width('100%').padding({ top: 6, bottom: 6 }).onClick(() => {
+    }.width('25%').padding({ top: 8, bottom: 10 }).onClick(() => {
       this.name = preset.name;
       this.category = preset.category;
       this.iconColor = preset.color;
@@ -264,9 +266,8 @@ struct EditPage {
       this.item.nextBillingDay = LocalDateLite.today().plusMonthsWithAnchor(1, LocalDateLite.today().day).toEpochDay();
       if (parts.length > 0) this.item.amount = parts[0].payment;
     }
-    this.item.iconType = this.presetKey.length > 0 ? 'PRESET' : 'TEXT';
     this.item.iconValue = this.iconValue.length > 0 ? this.iconValue : this.name.trim().substring(0, 1).toUpperCase();
-    this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
+    if (this.cardColor.length === 0) this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
     this.item.presetKey = this.presetKey.length > 0 ? this.presetKey : null;
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
     this.item.anchorDay = today.day;
@@ -294,8 +295,20 @@ struct EditPage {
       } catch (calendarError) {
         console.error('同步系统日历失败:', JSON.stringify(calendarError));
       }
-      if (this.editId > 0) await SubscriptionDao.update(this.context(), this.item);
-      else await SubscriptionDao.insert(this.context(), this.item);
+      if (this.editId > 0) {
+        this.item.id = this.editId;
+        const rows = await SubscriptionDao.update(this.context(), this.item);
+        if (rows <= 0) {
+          console.error('更新订阅影响 0 行，id=' + this.editId);
+          promptAction.showToast({ message: '保存失败：未找到这条订阅' });
+          return;
+        }
+      } else {
+        await SubscriptionDao.insert(this.context(), this.item);
+      }
+      // 金额/周期/日期改过之后，重算这条订阅的实际账单（修统计里金额对不上）
+      try { await BillSyncService.resyncSubscription(this.context(), this.item.id); }
+      catch (syncError) { console.error('账单重算失败:', JSON.stringify(syncError)); }
       // 关键：保存后刷新全局 store，否则首页的三项指标还是旧值
       await AppStore.getInstance().reloadAll();
       router.back();
@@ -540,21 +553,22 @@ struct EditPage {
               }.width('100%')
               Scroll() {
                 Column() {
-                  Grid() {
+                  // 用 Flex 换行做 4 列等宽（Grid 在分类筛选后条目少时会被拉伸、图标散落到最下面）
+                  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
                     ForEach(PRESET_APPS.filter((preset: PresetApp) => {
                       const hitCategory: boolean = this.presetCategory === '全部' || preset.category === this.presetCategory;
                       const keyword: string = this.iconSearch.trim().toLowerCase();
                       const hitKeyword: boolean = keyword.length === 0 || preset.name.toLowerCase().includes(keyword) || preset.category.toLowerCase().includes(keyword);
                       return hitCategory && hitKeyword;
                     }), (preset: PresetApp) => {
-                      GridItem() { this.presetTile(preset) }
+                      this.presetTile(preset)
                     }, (preset: PresetApp) => preset.key)
-                  }.columnsTemplate('1fr 1fr 1fr 1fr').columnsGap(8).rowsGap(12).width('100%')
+                  }.width('100%')
                 if (this.iconSearch.trim().length > 0 && PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
                   Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconType = 'TEXT'; this.iconPickerOpen = false; })
                 }
-                }
-              }.layoutWeight(1)
+                }.width('100%')
+              }.layoutWeight(1).align(Alignment.TopStart)
             } else if (this.iconTab === 1) {
                 Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
                 ForEach(PRESET_EMOJIS, (emoji: string) => {

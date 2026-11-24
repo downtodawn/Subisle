@@ -43,6 +43,12 @@ export class BillSyncService {
     return pending.length;
   }
 
+  /** 编辑某条订阅后重算它的实际账单：先删自动账单，再整体补跑（手动账单保留） */
+  static async resyncSubscription(context: common.Context, subscriptionId: number): Promise<void> {
+    await PaymentDao.deleteAutoForSubscription(context, subscriptionId);
+    await BillSyncService.syncAll(context);
+  }
+
   /** 生效日：优先用创建时间（添加订阅那天），老数据没有 createdAt 就退回下次扣款日 */
   private static startDateOf(sub: SubscriptionItem): LocalDateLite {
     if (sub.createdAt > 0) {

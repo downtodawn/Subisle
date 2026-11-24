@@ -106,12 +106,14 @@ export class CalendarSyncService {
 
   private static makeEvent(sub: SubscriptionItem): calendarManager.Event {
     const due = LocalDateLite.fromEpochDay(sub.nextBillingDay);
-    const start = new Date(due.year, due.month - 1, due.day, 9, 0, 0, 0).getTime();
+    // 全天日程：从扣款日 00:00 到当天 23:59:59，系统日历里显示为「全天」
+    const start = new Date(due.year, due.month - 1, due.day, 0, 0, 0, 0).getTime();
     const event: calendarManager.Event = {
       type: calendarManager.EventType.NORMAL,
       title: `${sub.name} 账单日`,
       startTime: start,
-      endTime: start + 60 * 60 * 1000,
+      endTime: start + 24 * 60 * 60 * 1000 - 1000,
+      isAllDay: true,
       // P0-7：用户填的「备注」要同步进日历日程的描述，点开事件就能看到
       description: (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
     };
