@@ -11,7 +11,7 @@ import { TopUpItem } from '../data/models/TopUpItem';
 import { formatAmount } from '../data/Currencies';
 import { promptAction } from '@kit.ArkUI';
 import { BillSyncService } from '../service/BillSyncService';
-import { PRESET_APPS, PresetApp } from '../data/Presets';
+import { PRESET_APPS, PresetApp, findPreset } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
@@ -61,8 +61,6 @@ struct EditPage {
   /** 首期金额提示（由本金/期数/利率算出） */
   @Local instPreview: string = '';
   // ── 自定义卡片颜色 ──
-  @Local cardColor: string = '';
-  private colorSwatches: string[] = ['#0F9D8A', '#4F46E5', '#DB2777', '#EA580C', '#2563EB', '#16A34A', '#CA8A04', '#0EA5E9', '#7C3AED', '#DC2626', '#475569', '#0F766E'];
   // ── 预付余额（充值记录） ──
   @Local balanceValue: number = 0;
   @Local topUps: TopUpItem[] = [];
@@ -74,12 +72,30 @@ struct EditPage {
 
   aboutToAppear(): void {
     // getParams() 可能返回 null（比如直接打开本页时），做空值保护
-    const params: Record<string, number> | null = router.getParams() as Record<string, number> | null;
-    this.editId = (params !== null && params['id'] !== undefined) ? params['id'] : 0;
-    if (this.editId > 0) this.loadItem();
-    else this.loaded = true;
+    const params: Record<string, Object> | null = router.getParams() as Record<string, Object> | null;
+    this.editId = (params !== null && params['id'] !== undefined) ? (params['id'] as number) : 0;
+    if (this.editId > 0) {
+      this.loadItem();
+    } else {
+      // 从「添加订阅 → 选服务」带过来的预设，直接填好名称/分类/图标
+      const presetKey: string = (params !== null && params['presetKey'] !== undefined) ? `${params['presetKey']}` : '';
+      if (presetKey.length > 0) this.applyPreset(presetKey);
+      this.loaded = true;
+    }
     this.loadDisplayCurrency();
     this.loadExtras();
+  }
+
+  /** 选中预设后填充表单（名称/分类/品牌色/图标） */
+  private applyPreset(presetKey: string): void {
+    const preset = findPreset(presetKey);
+    if (preset === undefined) return;
+    this.name = preset.name;
+    this.category = preset.category;
+    this.iconColor = preset.color;
+    this.presetKey = preset.key;
+    if (hasPresetIcon(preset.key)) { this.iconType = 'PRESET'; this.iconValue = preset.key; }
+    else { this.iconType = 'TEXT'; this.iconValue = preset.short; }
   }
 
   /** 读取分期字段 / 卡片颜色 / 余额与充值记录 */
@@ -89,7 +105,6 @@ struct EditPage {
       const found = this.editId > 0 ? await SubscriptionDao.get(context, this.editId) : null;
       if (found !== null) {
         this.kind = found.kind;
-        this.cardColor = found.color === -1 ? '' : `#${(found.color >>> 0).toString(16).slice(-6).toUpperCase()}`;
         this.balanceValue = found.balance;
         if (found.isInstallment) {
           this.instPrincipalText = Number.isInteger(found.instPrincipal) ? `${found.instPrincipal}` : found.instPrincipal.toFixed(2);
@@ -243,7 +258,6 @@ struct EditPage {
     this.item.name = this.name.trim();
     this.item.amount = Math.min(1000000, Math.max(0, Number(this.amountText) || 0));
     this.item.kind = this.kind === 'INSTALLMENT' ? 'INSTALLMENT' : 'SUBSCRIPTION';
-    if (this.cardColor.length > 0) this.item.color = Number.parseInt(this.cardColor.replace('#', ''), 16) | 0xFF000000;
     if (this.item.kind === 'INSTALLMENT') {
       const principal = Math.max(0, Number(this.instPrincipalText) || 0);
       const terms = Math.max(1, Math.min(360, Math.floor(Number(this.instTermsText) || 1)));
@@ -267,7 +281,7 @@ struct EditPage {
       if (parts.length > 0) this.item.amount = parts[0].payment;
     }
     this.item.iconValue = this.iconValue.length > 0 ? this.iconValue : this.name.trim().substring(0, 1).toUpperCase();
-    if (this.cardColor.length === 0) this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
+    this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
     this.item.presetKey = this.presetKey.length > 0 ? this.presetKey : null;
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
     this.item.anchorDay = today.day;
@@ -430,20 +444,6 @@ struct EditPage {
               TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })
               ForEach(['DAY','WEEK','MONTH','YEAR'], (u: string) => { Text(u === 'DAY' ? '天' : (u === 'WEEK' ? '周' : (u === 'MONTH' ? '月' : '年'))).fontSize(13).fontColor(this.cycleUnit === u ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.cycleUnit === u ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6 }).maxLines(1).onClick(() => { this.cycleUnit = u as CycleUnit; }); }, (u: string) => u)
             }.width('100%').justifyContent(FlexAlign.Start)
-            this.sectionTitle('卡片颜色')
-            // 12 个色块自动换行（一行放不下会裁掉最后一个）
-            Flex({ wrap: FlexWrap.Wrap }) {
-              ForEach(this.colorSwatches, (color: string) => {
-                Stack() {
-                  if (this.cardColor === color) {
-                    Text('✓').fontSize(14).fontColor('#FFFFFF')
-                  }
-                }.width(30).height(30).borderRadius(15).backgroundColor(color)
-                  .border({ width: this.cardColor === color ? 2 : 0, color: '#FFFFFF' })
-                  .margin({ right: 8, bottom: 8 })
-                  .onClick(() => { this.cardColor = this.cardColor === color ? '' : color; })
-              }, (color: string) => color)
-            }.width('100%')
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Start }) {
               ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)

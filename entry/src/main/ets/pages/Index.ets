@@ -96,6 +96,8 @@ struct Index {
   }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
+  /** 新增订阅：先进「选服务」页（搜索 → 分类 → 自定义 → 再填信息） */
+  private openPicker(): void { router.pushUrl({ url: 'pages/PresetPickerPage' }); }
   private async deleteItem(id: number): Promise<void> {
     const item = await SubscriptionDao.get(this.context(), id);
     if (item !== null && item.calendarEventId.length > 0) {
@@ -146,7 +148,7 @@ struct Index {
                 .textAlign(TextAlign.Center).width('100%').height('100%').includeFontPadding(false)
             }.width(42).height(42).borderRadius(21).backgroundColor('#4F46E5')
               .shadow({ radius: 10, color: '#4F46E5', offsetY: 4 })
-              .onClick(() => this.openEdit(0));
+              .onClick(() => this.openPicker());
           }.width('100%')
           SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period, currency: this.store.displayCurrency,
             onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
@@ -179,7 +181,7 @@ struct Index {
             Column({ space: 10 }) {
               Text(this.categoryFilter !== '' ? `没有${this.categoryFilter}分类的订阅` : '还没有订阅').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1);
               Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(2);
-              Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => this.openEdit(0));
+              Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => this.openPicker());
             }.width('100%').padding(22).backgroundColor($r('app.color.bg_card')).borderRadius(18).alignItems(HorizontalAlign.Start);
           } else {
             ForEach(this.sortedItems(this.visibleItems()), (item: SubscriptionItem) => {

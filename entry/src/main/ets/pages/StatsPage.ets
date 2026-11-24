@@ -234,7 +234,7 @@ export struct StatsPage {
       const x = w / 2 + Math.cos(mid) * midR;
       const y = cy + Math.sin(mid) * midR;
       this.categoryCanvas.fillStyle = '#FFFFFF';
-      this.categoryCanvas.font = 'bold 14px sans-serif';
+      this.categoryCanvas.font = 'bold 40px sans-serif';
       this.categoryCanvas.fillText(this.money(s.value), x, y);
     });
     this.drawCenter(w, cy);
@@ -263,19 +263,19 @@ export struct StatsPage {
     if (picked.length > 0) {
       const value = this.categoryCost(picked);
       this.categoryCanvas.fillStyle = this.themeColor(false);
-      this.categoryCanvas.font = '13px sans-serif';
-      this.categoryCanvas.fillText(picked, w / 2, cy - 18);
+      this.categoryCanvas.font = '33px sans-serif';
+      this.categoryCanvas.fillText(picked, w / 2, cy - 22);
       this.categoryCanvas.fillStyle = this.themeColor(true);
-      this.categoryCanvas.font = 'bold 26px sans-serif';
-      this.categoryCanvas.fillText(this.money(value), w / 2, cy + 12);
+      this.categoryCanvas.font = 'bold 69px sans-serif';
+      this.categoryCanvas.fillText(this.money(value), w / 2, cy + 14);
       return;
     }
     this.categoryCanvas.fillStyle = this.themeColor(false);
-    this.categoryCanvas.font = '13px sans-serif';
-    this.categoryCanvas.fillText(this.viewMode === '年' ? '年均支出' : '月均支出', w / 2, cy - 18);
+    this.categoryCanvas.font = '33px sans-serif';
+    this.categoryCanvas.fillText(this.viewMode === '年' ? '年均支出' : '月均支出', w / 2, cy - 22);
     this.categoryCanvas.fillStyle = this.themeColor(true);
-    this.categoryCanvas.font = 'bold 26px sans-serif';
-    this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 12);
+    this.categoryCanvas.font = 'bold 69px sans-serif';
+    this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 14);
   }
 
   /** 点圆环：命中扇区则显示该分类，再点一次恢复总额 */
@@ -300,12 +300,17 @@ export struct StatsPage {
 
   @Builder
   private legendItem(name: string) {
-    Row({ space: 5 }) {
-      Text('●').fontSize(10).fontColor(this.colorOf(name)).maxLines(1);
-      Text(name).fontSize(13).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-      Text(`${this.money(this.categoryCost(name))} (${(this.categoryTotal() > 0 ? this.categoryCost(name) / this.categoryTotal() * 100 : 0).toFixed(1)}%)`)
-        .fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
-    }.width('100%').onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; });
+    // 两行排版：上面「● 分类名」，下面「金额 (占比)」，避免名字被长金额挤成省略号
+    Column({ space: 3 }) {
+      Row({ space: 5 }) {
+        Text('●').fontSize(11).fontColor(this.colorOf(name)).maxLines(1);
+        Text(name).fontSize(15).fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
+      }.width('100%')
+      Text(`${this.money(this.categoryCost(name))}  ${(this.categoryTotal() > 0 ? this.categoryCost(name) / this.categoryTotal() * 100 : 0).toFixed(1)}%`)
+        .fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1).width('100%').textAlign(TextAlign.Start);
+    }.width('100%').alignItems(HorizontalAlign.Start)
+      .onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; });
   }
 
   build() {
@@ -403,7 +408,7 @@ export struct StatsPage {
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           }.width('100%').alignItems(VerticalAlign.Top)
           if (this.rankList().length === 0) {
-            Text('还没有消费记录').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
+            Text('还没有消费记录').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           }
         }.width('100%').padding(14).backgroundColor($r('app.color.bg_card_glass')).backgroundBlurStyle(BlurStyle.Thin).borderRadius(16).alignItems(HorizontalAlign.Start)
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 120, left: 18, right: 18 })
