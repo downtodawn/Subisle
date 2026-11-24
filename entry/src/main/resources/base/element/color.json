@@ -43,6 +43,18 @@
     {
       "name": "bg_chip",
       "value": "#F1F2F5"
+    },
+    {
+      "name": "bg_card_glass",
+      "value": "#E6FFFFFF"
+    },
+    {
+      "name": "bg_grad_top",
+      "value": "#E9E3FF"
+    },
+    {
+      "name": "bg_grad_bottom",
+      "value": "#DDF0FF"
     }
   ]
 }

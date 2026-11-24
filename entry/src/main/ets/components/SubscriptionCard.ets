@@ -47,7 +47,7 @@ export struct SubscriptionCard {
           Text(Billing.cycleText(this.item)).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
           Button('⋯').height(27).fontSize(16).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = !this.showActions; });
         }.alignItems(HorizontalAlign.End);
-      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).onClick(() => this.onOpen(this.item.id));
+      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card_glass')).backgroundBlurStyle(BlurStyle.Thin).borderRadius(16).onClick(() => this.onOpen(this.item.id));
       if (this.showActions) {
         Row({ space: 6 }) {
           // P0-3：删掉「跳过本期」「撤销付款」（用户看不懂且点了没反应），只保留 已付款 / 编辑 / 删除
