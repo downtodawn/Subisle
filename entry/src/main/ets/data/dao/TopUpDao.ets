@@ -37,6 +37,16 @@ export class TopUpDao {
     return rows;
   }
 
+  /** 永久删除某订阅的充值记录 */
+  static async deleteAllForSubscription(context: common.Context, subscriptionId: number): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('topups');
+    predicates.equalTo('subscriptionId', subscriptionId);
+    const rows = await store.delete(predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('topups');
+    return rows;
+  }
+
   private static mapRow(rs: relationalStore.ResultSet): TopUpItem {
     const item = new TopUpItem();
     item.id = rs.getLong(rs.getColumnIndex('id'));

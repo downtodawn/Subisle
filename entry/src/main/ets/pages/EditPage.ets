@@ -11,6 +11,7 @@ import { TopUpItem } from '../data/models/TopUpItem';
 import { formatAmount } from '../data/Currencies';
 import { promptAction } from '@kit.ArkUI';
 import { BillSyncService } from '../service/BillSyncService';
+import { Scheduler } from '../service/Scheduler';
 import { PRESET_APPS, PresetApp, findPreset } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { SubIcon } from '../components/SubIcon';
@@ -320,6 +321,9 @@ struct EditPage {
       } else {
         await SubscriptionDao.insert(this.context(), this.item);
       }
+      // 提醒开关/提前天数可能变了，重排通知
+      try { await Scheduler.schedule(this.context()); }
+      catch (notifyError) { console.error('保存后重排提醒失败:', JSON.stringify(notifyError)); }
       // 金额/周期/日期改过之后，重算这条订阅的实际账单（修统计里金额对不上）
       try { await BillSyncService.resyncSubscription(this.context(), this.item.id); }
       catch (syncError) { console.error('账单重算失败:', JSON.stringify(syncError)); }

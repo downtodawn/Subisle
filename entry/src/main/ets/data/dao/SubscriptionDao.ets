@@ -1,6 +1,8 @@
 import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { DatabaseHelper } from '../DatabaseHelper';
+import { PaymentDao } from './PaymentDao';
+import { TopUpDao } from './TopUpDao';
 
 export type CycleUnit = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
 export type SubKind = 'SUBSCRIPTION' | 'INSTALLMENT';
@@ -185,13 +187,21 @@ export class SubscriptionDao {
     return list;
   }
 
-  /** P1-3：永久删除单条 */
+  /** P1-3：永久删除单条（连带清掉它的账单和充值记录，避免孤儿数据） */
   static async purge(context: common.Context, id: number): Promise<number> {
+    await PaymentDao.deleteAllForSubscription(context, id);
+    await TopUpDao.deleteAllForSubscription(context, id);
     return SubscriptionDao.deleteById(context, id);
   }
 
   /** P1-3：清空最近删除 */
   static async purgeAll(context: common.Context): Promise<number> {
+    // 先清掉回收站里这些订阅的账单/充值记录
+    const trashed: SubscriptionItem[] = await SubscriptionDao.getDeleted(context);
+    for (const sub of trashed) {
+      await PaymentDao.deleteAllForSubscription(context, sub.id);
+      await TopUpDao.deleteAllForSubscription(context, sub.id);
+    }
     const store = await DatabaseHelper.getStore(context);
     const predicates = new relationalStore.RdbPredicates('subscriptions');
     predicates.greaterThan('deletedAt', 0);
@@ -202,6 +212,19 @@ export class SubscriptionDao {
 
   /** P1-3：清掉超过 30 天的最近删除（App 启动时调用） */
   static async purgeExpired(context: common.Context, keepDays: number = 30): Promise<number> {
+    // 到期自动清理时同样带走账单/充值记录
+    try {
+      const trashed: SubscriptionItem[] = await SubscriptionDao.getDeleted(context);
+      const deadline: number = Date.now() - keepDays * 24 * 60 * 60 * 1000;
+      for (const sub of trashed) {
+        if (sub.deletedAt > 0 && sub.deletedAt < deadline) {
+          await PaymentDao.deleteAllForSubscription(context, sub.id);
+          await TopUpDao.deleteAllForSubscription(context, sub.id);
+        }
+      }
+    } catch (cleanupError) {
+      console.error('清理关联账单失败:', JSON.stringify(cleanupError));
+    }
     const store = await DatabaseHelper.getStore(context);
     const deadline = Date.now() - keepDays * 24 * 60 * 60 * 1000;
     const predicates = new relationalStore.RdbPredicates('subscriptions');

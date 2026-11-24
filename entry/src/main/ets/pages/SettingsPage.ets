@@ -163,15 +163,27 @@ export struct SettingsPage {
     try {
       const ok = await BackupManager.importPicked(this.context());
       this.status = ok ? '备份已导入（已覆盖现有订阅）' : '已取消导入';
-      if (ok) { await this.load(); }
+      if (ok) {
+        // 导入后必须重载 store：否则首页/统计还是旧数据
+        await this.store.reloadAll();
+        await this.load();
+        await this.loadTrashCount();
+      }
     } catch (_e) { this.status = '导入失败：文件格式不受支持或已损坏'; }
   }
   private async clearData(): Promise<void> {
     try {
-    const store = await DatabaseHelper.getStore(this.context());
-    await store.executeSql('DELETE FROM subscriptions;'); this.status = '订阅数据已清空';
+      const db = await DatabaseHelper.getStore(this.context());
+      // 订阅、账单、充值一起清，否则统计会继续显示旧账单
+      await db.executeSql('DELETE FROM subscriptions;');
+      await db.executeSql('DELETE FROM payments;');
+      await db.executeSql('DELETE FROM topups;');
+      this.status = '订阅数据已清空';
+      await this.store.reloadAll();
+      await this.loadTrashCount();
     } catch (e) {
       console.error('清空数据失败:', JSON.stringify(e));
+      this.status = '清空失败';
     }
   }
   build() {

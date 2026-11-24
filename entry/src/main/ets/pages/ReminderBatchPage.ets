@@ -2,6 +2,8 @@ import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { CalendarSyncService } from '../service/CalendarSyncService';
+import { Scheduler } from '../service/Scheduler';
+import { AppStore } from '../state/AppStore';
 
 @Entry
 @ComponentV2
@@ -61,6 +63,10 @@ struct ReminderBatchPage {
         }
         await SubscriptionDao.update(this.context(), item);
       }
+      // 改完提醒设置必须重新排通知，否则要等下次启动 App 才生效
+      try { await Scheduler.schedule(this.context()); }
+      catch (notifyError) { console.error('重排提醒失败:', JSON.stringify(notifyError)); }
+      await AppStore.getInstance().reloadAll();
       await this.loadItems();
       router.back();
     } finally { this.busy = false; }

@@ -48,6 +48,16 @@ export class PaymentDao {
     if (items.length > 0) DatabaseHelper.notifyTableChanged('payments');
   }
 
+  /** 永久删除某订阅的全部账单（彻底删除订阅时用，避免孤儿数据） */
+  static async deleteAllForSubscription(context: common.Context, subscriptionId: number): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('payments');
+    predicates.equalTo('subscriptionId', subscriptionId);
+    const rows = await store.delete(predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('payments');
+    return rows;
+  }
+
   /** 删除某订阅「自动生成」的账单（auto=1），用于编辑后重算，手动账单保留 */
   static async deleteAutoForSubscription(context: common.Context, subscriptionId: number): Promise<number> {
     const store = await DatabaseHelper.getStore(context);

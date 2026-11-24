@@ -1,6 +1,7 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
+import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { SummaryPeriod, SettingsManager, SortOrder } from '../data/SettingsManager';
@@ -109,6 +110,9 @@ struct Index {
     }
     // P1-3：改成软删除 → 进「最近删除」，30 天内可恢复
     await SubscriptionDao.softDelete(this.context(), id);
+    // 删掉的订阅不能再提醒，重排一次通知
+    try { await Scheduler.schedule(this.context()); }
+    catch (notifyError) { console.error('删除后重排提醒失败:', JSON.stringify(notifyError)); }
     await this.store.reloadAll();
   }
   private async confirmPaid(id: number): Promise<void> {

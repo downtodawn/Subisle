@@ -1069,3 +1069,17 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 阴影按规范校准：`glass_shadow` 浅色 rgba(0,0,0,0.18)=#2E000000，深色 rgba(0,0,0,0.25)=#40000000
 - 卡片仍是方案 A：`backgroundEffect({radius 36, saturation 1.5})` + 描边 `#B3FFFFFF/#26FFFFFF`
 - 真机确认：浅色/深色下导航都有玻璃高光边+投影，深色卡片不再是"糊灰"层
+
+## 2026-11-25 02:00-02:20 自动任务（设备锁屏，只做代码级修复，未截图验证）
+时段：空闲（半价）；设备：有（但手机锁屏，无法截图验证）
+静态排查后修掉 6 个真实缺陷（全部编译通过 + 已装最新 HAP，进程正常启动）：
+1. **彻底删除留孤儿数据**：`SubscriptionDao.purge/purgeAll/purgeExpired` 现在连带删除该订阅的 `payments` / `topups`
+2. **清空订阅数据不彻底**：设置页「清空订阅数据」原来只删 subscriptions，账单仍在 → 现在三张表一起清，并 `store.reloadAll()` 刷新首页/统计
+3. **导入备份后界面不刷新**：`importPicked` 加 `store.reloadAll()` + 回收站角标刷新；导入时同时清空 payments/topups，由 BillSyncService 按新数据重算
+4. **提醒不重排**：编辑保存、删除（软删）、垃圾桶恢复、批量提醒管理 —— 四处都补上 `Scheduler.schedule()`，否则提醒要等下次启动 App 才生效
+5. 批量提醒管理改动后补 `store.reloadAll()`，首页立即刷新
+6. 三角色（首页/垃圾桶/编辑页）统一 try/catch 包住通知重排，失败只记日志不影响主流程
+
+遗留（需设备解锁后验证）：
+- 上述 6 项的行为验证
+- 选服务页「标签随滚动高亮」等用户裁决（A 换 Tabs / B 保持点标签 / C 深挖）

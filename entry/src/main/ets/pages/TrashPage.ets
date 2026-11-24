@@ -2,6 +2,7 @@ import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { CalendarSyncService } from '../service/CalendarSyncService';
+import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
 import { CURRENCIES, CurrencyInfo, formatAmount } from '../data/Currencies';
 import { LocalDateLite } from '../utils/LocalDateLite';
@@ -56,6 +57,9 @@ struct TrashPage {
           console.error('恢复后重建日历事件失败:', JSON.stringify(calendarError));
         }
       }
+      // 恢复后要重新排提醒
+      try { await Scheduler.schedule(this.context()); }
+      catch (notifyError) { console.error('恢复后重排提醒失败:', JSON.stringify(notifyError)); }
       await this.store.reloadAll();
       await this.load();
       // 用户要求的这句提示：只在恢复成功时出现一次
@@ -81,7 +85,7 @@ struct TrashPage {
   private async purge(id: number): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    try { await SubscriptionDao.purge(this.context(), id); await this.load(); }
+    try { await SubscriptionDao.purge(this.context(), id); await this.store.reloadAll(); await this.load(); }
     finally { this.busy = false; }
   }
 
@@ -98,7 +102,7 @@ struct TrashPage {
   private async purgeAll(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    try { await SubscriptionDao.purgeAll(this.context()); await this.load(); }
+    try { await SubscriptionDao.purgeAll(this.context()); await this.store.reloadAll(); await this.load(); }
     finally { this.busy = false; }
   }
 

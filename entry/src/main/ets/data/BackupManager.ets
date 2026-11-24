@@ -68,6 +68,9 @@ export class BackupManager {
     store.beginTransaction();
     try {
       await store.executeSql('DELETE FROM subscriptions;');
+      // 账单/充值记录也跟着清空：导入后由 BillSyncService 按新订阅重新生成，避免挂在不存在的订阅上
+      await store.executeSql('DELETE FROM payments;');
+      await store.executeSql('DELETE FROM topups;');
       for (const item of normalized) {
         await SubscriptionDao.insert(context, item);
       }
