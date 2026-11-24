@@ -327,17 +327,17 @@ struct EditPage {
             if (this.iconTab === 0) {
               TextInput({ text: this.iconSearch, placeholder: '搜索品牌' }).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_page')).border({ width: 1, color: $r('app.color.bg_card') }).onChange((value: string) => { this.iconSearch = value; })
               // P1-1：分类单元（全部 / 各分类），点分类只看该分类的预设
-              Scroll() {
-                Row({ space: 6 }) {
-                  ForEach(['全部'].concat(PRESET_CATEGORIES), (category: string) => {
-                    Text(category).fontSize(12).maxLines(1)
-                      .fontColor(this.presetCategory === category ? $r('app.color.text_on_accent') : $r('app.color.text_primary'))
-                      .backgroundColor(this.presetCategory === category ? $r('app.color.accent') : $r('app.color.bg_page'))
-                      .padding({ left: 10, right: 10, top: 6, bottom: 6 }).borderRadius(14)
-                      .onClick(() => { this.presetCategory = category; })
-                  }, (category: string) => category)
-                }
-              }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+              // 分类芯片：自动换行（原来横向滚动会把最后一个「购物」裁掉）
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(['全部'].concat(PRESET_CATEGORIES), (category: string) => {
+                  Text(category).fontSize(12).maxLines(1)
+                    .fontColor(this.presetCategory === category ? $r('app.color.text_on_accent') : $r('app.color.text_primary'))
+                    .backgroundColor(this.presetCategory === category ? $r('app.color.accent') : $r('app.color.bg_page'))
+                    .padding({ left: 10, right: 10, top: 6, bottom: 6 }).borderRadius(14)
+                    .margin({ right: 6, bottom: 6 })
+                    .onClick(() => { this.presetCategory = category; })
+                }, (category: string) => category)
+              }.width('100%')
               Scroll() {
                 Column() {
                   Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {

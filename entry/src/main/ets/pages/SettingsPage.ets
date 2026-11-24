@@ -250,23 +250,36 @@ export struct SettingsPage {
       }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
 
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
-      if (this.showCalendarDiagnosis) {
-        Column({ space: 12 }) {
-          Text('日历同步诊断结果').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%')
-          Scroll() {
-            Column({ space: 8 }) {
-              ForEach(this.calendarDiagnosisLogs, (line: string) => {
-                Text(line).fontSize(13).fontColor(line.includes('❌') ? '#B91C1C' : (line.includes('✅') || line.includes('🎉') ? '#15803D' : $r('app.color.text_primary'))).width('100%').textAlign(TextAlign.Start)
-              }, (line: string, index: number) => `${index}-${line}`)
-            }.width('100%').alignItems(HorizontalAlign.Start)
-          }.layoutWeight(1).width('100%')
-          Button('关闭').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => { this.showCalendarDiagnosis = false; })
-        }.width('88%').height('65%').padding(20).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Center)
-          .position({ x: '6%', y: '17%' })
-      }
     }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 20, right: 20 })
     }
     .width('100%').height('100%').backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
+    .bindContentCover(this.showCalendarDiagnosis, this.diagnosisOverlay(), {
+      modalTransition: ModalTransition.DEFAULT,
+      onDisappear: () => { this.showCalendarDiagnosis = false; }
+    })
+  }
+
+  @Builder
+  private diagnosisOverlay() {
+    Column() {
+      Column({ space: 12 }) {
+        Text('日历同步诊断结果').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
+        Scroll() {
+          Column({ space: 8 }) {
+            ForEach(this.calendarDiagnosisLogs, (line: string) => {
+              Text(line).fontSize(12)
+                .fontColor(line.includes('❌') ? '#F87171' : (line.includes('✅') || line.includes('🎉') ? '#34D399' : $r('app.color.text_primary')))
+                .width('100%').textAlign(TextAlign.Start)
+            }, (line: string, index: number) => `${index}-${line}`)
+          }.width('100%').alignItems(HorizontalAlign.Start)
+        }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
+        Button('关闭').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent'))
+          .width('100%').onClick(() => { this.showCalendarDiagnosis = false; })
+      }
+      .width('88%').constraintSize({ maxWidth: 620 }).height('60%')
+      .padding(18).backgroundColor($r('app.color.bg_card')).borderRadius(18)
+    }
+    .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor('#99000000')
   }
   @Builder private currencyChoice(value: string) { Text(value).fontColor(this.currency === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.currency === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(10).borderRadius(8).maxLines(1).onClick(() => this.saveCurrency(value)); }
   @Builder private themeChoice(value: ThemeMode, label: string) { Text(label).fontColor(this.theme === value ? $r('app.color.bg_card') : '#374151').backgroundColor(this.theme === value ? $r('app.color.accent') : $r('app.color.bg_card')).padding(9).borderRadius(8).maxLines(1).onClick(async () => { this.theme = value; if (this.manager !== null) await this.manager.setTheme(value); }); }
