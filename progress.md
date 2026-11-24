@@ -989,3 +989,12 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 订阅卡片、统计页各卡片、设置页分组卡片：`bg_card_glass` + `backgroundBlurStyle(BlurStyle.Thin)`
 - 底部胶囊导航本来就是 BlurStyle.Thick
 - 真机效果：浅色下从淡紫渐变到淡蓝，卡片呈半透明磨砂、导航玻璃质感 ✅
+
+## 2026-11-25 00:05-00:12 App 图标（豆包生成的那张）+ 深色模式复核
+- 用户提供豆包生成的图标（紫渐变 + 白色账单 + 紫色 ¥ 硬币）→ 做成鸿蒙分层图标：
+  - `AppScope/resources/base/media/foreground.png` 与 `entry/.../media/foreground.png`：1024×1024 全幅图标
+  - `background.png`：同色深底 (#0C122A) 兜底，避免分层边缘露白
+  - `startIcon.png`：144×144（启动页图标）
+- 真机验证：桌面 Subnook 图标已变成新图标 ✅（HAP 内资源 hash/体积已核对：foreground 247KB）
+- 深色模式复核：渐变背景（#1B1430→#0D0D0F）+ 毛玻璃卡片 + 圆环圆心文字均清晰 ✅
+- 之后把主题切回「浅色」（用户原设置），性能模式已关、息屏 2 分钟
