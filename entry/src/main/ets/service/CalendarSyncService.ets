@@ -112,7 +112,8 @@ export class CalendarSyncService {
       title: `${sub.name} 账单日`,
       startTime: start,
       endTime: start + 60 * 60 * 1000,
-      description: `金额：${sub.amount} ${sub.currency}`
+      // P0-7：用户填的「备注」要同步进日历日程的描述，点开事件就能看到
+      description: (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
     };
     if (sub.remindEnabled) event.reminderTime = [Math.max(0, sub.remindDaysBefore) * 24 * 60];
     return event;

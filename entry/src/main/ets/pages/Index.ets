@@ -21,7 +21,6 @@ struct Index {
   private store: AppStore = AppStore.getInstance();
   @Local period: SummaryPeriod = 'MONTH';
   @Local sortOrder: SortOrder = 'NEXT_DATE';
-  @Local filter: string = '全部';
   @Local categoryFilter: string = '';
   private settings: SettingsManager | null = null;
   @Local currentTab: number = 0;
@@ -49,12 +48,20 @@ struct Index {
   }
   private async loadSort(): Promise<void> {
     this.settings = await SettingsManager.create(this.context());
-    this.sortOrder = (await this.settings.get()).sort;
+    const value = await this.settings.get();
+    this.sortOrder = value.sort;
+    // P0-5：启动时把持久化的显示币种同步到全局状态，否则重启后总览卡会退回 CNY
+    this.store.displayCurrency = value.displayCurrency;
   }
-  private async cycleSort(): Promise<void> {
-    const next: SortOrder = this.sortOrder === 'NEXT_DATE' ? 'AMOUNT' : (this.sortOrder === 'AMOUNT' ? 'NAME' : 'NEXT_DATE');
+  private async setSort(next: SortOrder): Promise<void> {
     this.sortOrder = next;
     if (this.settings !== null) await this.settings.setSort(next, next !== 'AMOUNT');
+  }
+  /** 排序名称（给按钮显示用，用户要看得出当前是什么排序） */
+  private sortLabel(): string {
+    if (this.sortOrder === 'AMOUNT') return '金额高→低';
+    if (this.sortOrder === 'NAME') return '名称';
+    return '扣款日最近';
   }
   private sortedItems(items: SubscriptionItem[]): SubscriptionItem[] {
     const result = [...items];
@@ -68,8 +75,6 @@ struct Index {
   private visibleItems(): SubscriptionItem[] {
     const all = [...this.store.activeSubs, ...this.store.activeInstallments];
     if (this.categoryFilter !== '') return all.filter((item: SubscriptionItem) => item.category === this.categoryFilter);
-    if (this.filter === '自动') return all.filter((item: SubscriptionItem) => item.autoRenew);
-    if (this.filter === '手动') return all.filter((item: SubscriptionItem) => !item.autoRenew);
     return all;
   }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
@@ -85,12 +90,10 @@ struct Index {
   private async confirmPaid(id: number): Promise<void> {
     await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id); await this.store.reloadAll();
   }
-  private async skipCurrent(id: number): Promise<void> {
-    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).skip(id); await this.store.reloadAll();
-  }
-  private async undoLatest(id: number): Promise<void> {
-    const changed = await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).undoLatestPayment(id);
-    if (changed) await this.store.reloadAll();
+  private async persistCurrency(value: string): Promise<void> {
+    this.store.displayCurrency = value;
+    if (this.settings === null) this.settings = await SettingsManager.create(this.context());
+    await this.settings.setCurrency(value);
   }
   private openTab(url: string): void { router.pushUrl({ url: url }); }
   private switchTab(index: number): void { this.store.navTab = index; this.tabsController.changeIndex(index); }
@@ -102,38 +105,50 @@ struct Index {
         Column({ space: 14 }) {
           Row() {
             Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
-            Button('+').width(42).height(42).fontSize(25).fontColor('#FFFFFF').backgroundColor('#4F46E5').borderRadius(21)
-              .shadow({ radius: 10, color: '#4F46E5', offsetY: 4 }).onClick(() => this.openEdit(0));
+            // P0-2：原来用 Button('+') 会被默认内边距裁掉一角，改成居中绘制的圆形按钮
+            Stack() {
+              Text('＋').fontSize(24).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+                .textAlign(TextAlign.Center).width('100%').height('100%').includeFontPadding(false)
+            }.width(42).height(42).borderRadius(21).backgroundColor('#4F46E5')
+              .shadow({ radius: 10, color: '#4F46E5', offsetY: 4 })
+              .onClick(() => this.openEdit(0));
           }.width('100%')
           SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period, currency: this.store.displayCurrency,
             onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
-            onCurrencyChange: (currency: string) => { this.store.displayCurrency = currency; },
+            onCurrencyChange: (currency: string) => { this.persistCurrency(currency); },
             onStats: () => this.switchTab(1) })
           Row({ space: 8 }) {
-            ForEach(['全部', '自动', '手动'], (name: string) => {
-              Text(name).fontSize(13).fontColor(this.filter === name ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
-                .backgroundColor(this.filter === name ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18)
-                .padding({ left: 15, right: 15, top: 8, bottom: 8 }).onClick(() => { this.filter = name; });
-            }, (name: string) => name);
+            // P0-1：去掉「自动/手动」（用户看不懂区别），只留「全部」+「排序菜单」
+            Text('全部').fontSize(13).fontColor($r('app.color.text_on_accent'))
+              .backgroundColor($r('app.color.accent')).borderRadius(18)
+              .padding({ left: 15, right: 15, top: 8, bottom: 8 });
             if (this.categoryFilter !== '') {
               Text(`✕ 分类:${this.categoryFilter}`).fontSize(12).fontColor('#FFFFFF').backgroundColor('#0F9D8A')
                 .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 })
                 .onClick(() => { this.categoryFilter = ''; });
             }
-            Text('排序').fontSize(12).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.End).onClick(() => this.cycleSort());
-          }.width('100%')
+            Text(`排序：${this.sortLabel()} ▾`).fontSize(12).fontColor($r('app.color.text_on_accent'))
+              .backgroundColor($r('app.color.bg_card')).borderRadius(18)
+              .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+              .bindMenu([
+                { value: '按扣款日最近', action: () => { this.setSort('NEXT_DATE'); } },
+                { value: '按金额从高到低', action: () => { this.setSort('AMOUNT'); } },
+                { value: '按名称', action: () => { this.setSort('NAME'); } }
+              ]);
+          }.width('100%').justifyContent(FlexAlign.Start)
           if (!this.store.loaded) {
             Text('正在加载订阅…').fontColor('#6B7280').maxLines(1);
           } else if (this.visibleItems().length === 0) {
             Column({ space: 10 }) {
-              Text(this.categoryFilter !== '' ? `没有${this.categoryFilter}分类的订阅` : (this.filter === '全部' ? '还没有订阅' : `没有${this.filter}订阅`)).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1);
+              Text(this.categoryFilter !== '' ? `没有${this.categoryFilter}分类的订阅` : '还没有订阅').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1);
               Text('添加订阅后，这里会显示扣款日期和周期支出。').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(2);
               Button('添加订阅').fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => this.openEdit(0));
             }.width('100%').padding(22).backgroundColor($r('app.color.bg_card')).borderRadius(18).alignItems(HorizontalAlign.Start);
           } else {
             ForEach(this.sortedItems(this.visibleItems()), (item: SubscriptionItem) => {
-              SubscriptionCard({ item: item, onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
-                onConfirmPaid: (id: number) => { this.confirmPaid(id); }, onSkip: (id: number) => { this.skipCurrent(id); }, onUndo: (id: number) => { this.undoLatest(id); } });
+              SubscriptionCard({ item: item, displayCurrency: this.store.displayCurrency,
+                onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
+                onConfirmPaid: (id: number) => { this.confirmPaid(id); } });
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
           }
           Blank().height(74);

@@ -1,18 +1,28 @@
-﻿import { SubscriptionItem } from '../data/dao/SubscriptionDao';
+import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { formatAmount } from '../data/Currencies';
+import { RatesManager } from '../data/RatesManager';
 import { SubIcon } from './SubIcon';
 
 @ComponentV2
 export struct SubscriptionCard {
   @Param item: SubscriptionItem = new SubscriptionItem();
+  /** 全局显示币种（P0-4/P0-8：外币订单要在金额下方标出折算后的大致金额） */
+  @Param displayCurrency: string = 'CNY';
   @Param onOpen: (id: number) => void = (_id: number) => {};
   @Param onDelete: (id: number) => void = (_id: number) => {};
   @Param onConfirmPaid: (id: number) => void = (_id: number) => {};
-  @Param onSkip: (id: number) => void = (_id: number) => {};
-  @Param onUndo: (id: number) => void = (_id: number) => {};
   @Local showActions: boolean = false;
+
+  /** 外币且与显示币种不同时，折算成显示币种的大致金额文本；同币种返回空串 */
+  private convertedText(): string {
+    if (this.item.currency === this.displayCurrency) return '';
+    const value = RatesManager.getInstance().current.convert(this.item.amount, this.item.currency, this.displayCurrency);
+    if (!Number.isFinite(value) || value <= 0) return '';
+    return `≈ ${formatAmount(value, this.displayCurrency)}`;
+  }
+
   build() {
     Column({ space: 8 }) {
       Row({ space: 12 }) {
@@ -26,15 +36,18 @@ export struct SubscriptionCard {
         }.layoutWeight(1).alignItems(HorizontalAlign.Start);
         Column({ space: 4 }) {
           Text(formatAmount(this.item.amount, this.item.currency)).fontSize(14).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
+          if (this.convertedText().length > 0) {
+            Text(this.convertedText()).fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(1);
+          }
           Text(Billing.cycleText(this.item)).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
           Button('⋯').height(27).fontSize(16).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = !this.showActions; });
         }.alignItems(HorizontalAlign.End);
       }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).onClick(() => this.onOpen(this.item.id));
       if (this.showActions) {
         Row({ space: 6 }) {
+          // P0-3：删掉「跳过本期」「撤销付款」（用户看不懂且点了没反应），只保留 已付款 / 编辑 / 删除
           if (!this.item.autoRenew) Button('已付款').fontSize(11).fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => { this.showActions = false; this.onConfirmPaid(this.item.id); });
-          Button('跳过本期').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = false; this.onSkip(this.item.id); });
-          Button('撤销付款').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = false; this.onUndo(this.item.id); });
+          Button('编辑').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = false; this.onOpen(this.item.id); });
           Button('删除').fontSize(11).fontColor($r('app.color.accent_danger')).backgroundColor($r('app.color.danger_bg')).onClick(() => {
             AlertDialog.show({
               title: '删除订阅',

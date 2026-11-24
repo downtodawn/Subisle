@@ -5,6 +5,7 @@ import { BackupManager } from '../data/BackupManager';
 import { DatabaseHelper } from '../data/DatabaseHelper';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 import { RatesManager } from '../data/RatesManager';
+import { AppStore } from '../state/AppStore';
 import { notificationManager } from '@kit.NotificationKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 
@@ -23,6 +24,8 @@ export struct SettingsPage {
   @Local showCalendarDiagnosis: boolean = false;
   @Local calendarDiagnosisLogs: string[] = [];
   private manager: SettingsManager | null = null;
+  /** P0-5：设置页与首页共用同一个币种状态（AppStore.displayCurrency 是 @Trace） */
+  private store: AppStore = AppStore.getInstance();
 
   aboutToAppear(): void { this.load(); this.loadNotificationState(); }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
@@ -31,24 +34,56 @@ export struct SettingsPage {
     const value: AppSettings = await this.manager.get();
     this.currency = value.displayCurrency; this.hourText = `${value.notifyHour}`;
     this.minuteText = `${value.notifyMinute}`; this.theme = value.theme;
+    this.store.displayCurrency = value.displayCurrency;
     this.rateUpdatedAt = RatesManager.getInstance().updatedAt;
   }
   private async loadNotificationState(): Promise<void> {
     try { this.notificationEnabled = await notificationManager.isNotificationEnabled(); }
     catch (_error) { this.notificationEnabled = false; }
   }
+  /** P0-6：请求通知权限；若被永久拒绝则直接跳系统通知设置页，确保「点了有反应」 */
   private async enableNotifications(): Promise<void> {
     try {
       await notificationManager.requestEnableNotification(this.context());
+    } catch (_error) {
+      // 用户曾拒绝过时 request 会抛错，下面统一去系统设置页
+    }
+    await this.loadNotificationState();
+    if (!this.notificationEnabled) {
+      try {
+        await notificationManager.openNotificationSettingsWithResult(this.context());
+      } catch (_error) {
+        // 兜底：下面给文字指引
+      }
       await this.loadNotificationState();
-    } catch (_error) { this.notificationEnabled = false; }
+    }
+    this.status = this.notificationEnabled ? '通知权限已开启' : '请在 设置 → 通知和状态栏 → Subnook 里手动允许通知';
   }
   private async refreshRates(): Promise<void> {
     if (this.rateLoading) return;
     this.rateLoading = true;
-    try { const table = await RatesManager.getInstance().refresh(); this.rateUpdatedAt = table.updatedAt; }
-    catch (_error) { this.status = '汇率更新失败，请检查网络'; }
-    finally { this.rateLoading = false; }
+    this.status = '';
+    try {
+      const table = await RatesManager.getInstance().refresh();
+      this.rateUpdatedAt = table.updatedAt;
+      this.status = '汇率已更新';
+    } catch (e) {
+      // P0-4：原来失败时没有任何可见反馈（用户以为按钮没反应），这里给出明确原因
+      this.rateUpdatedAt = RatesManager.getInstance().updatedAt;
+      this.status = `汇率更新失败：${(e as Error).message ?? '网络不可用'}（当前显示内置参考汇率，不影响记账）`;
+    } finally { this.rateLoading = false; }
+  }
+  /** P0-4：其余 5 种币种对人民币的参考汇率（1 外币 = X CNY，2 位小数） */
+  private rateRows(): string[] {
+    const rows: string[] = [];
+    const rates = RatesManager.getInstance().current;
+    for (const info of CURRENCIES) {
+      if (info.code === 'CNY') continue;
+      const value = rates.convert(1, info.code, 'CNY');
+      if (!Number.isFinite(value) || value <= 0) continue;
+      rows.push(`1 ${info.name} (${info.code}) = ${value.toFixed(2)} CNY`);
+    }
+    return rows;
   }
   private async testCalendarSync(): Promise<void> {
     if (this.calendarTestLoading) return;
@@ -69,7 +104,9 @@ export struct SettingsPage {
     return `更新于 ${date.getMonth() + 1}月${date.getDate()}日 ${`${date.getHours()}`.padStart(2, '0')}:${`${date.getMinutes()}`.padStart(2, '0')}`;
   }
   private async saveCurrency(value: string): Promise<void> {
-    if (this.manager !== null) { await this.manager.setCurrency(value); this.currency = value; }
+    this.currency = value;
+    this.store.displayCurrency = value;
+    if (this.manager !== null) { await this.manager.setCurrency(value); }
   }
   /** 保存主题并立即应用（必须调 setColorMode 才会真的切深浅色） */
   private async saveTheme(value: string): Promise<void> {
@@ -108,7 +145,7 @@ export struct SettingsPage {
     Column({ space: 14 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
       Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-      Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.code} ${currencyInfo.symbol}`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
+      Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.name} (${currencyInfo.code})`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
       Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
       Column({ space: 4 }) {
         Text('提醒批量管理').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
@@ -132,6 +169,13 @@ export struct SettingsPage {
         Text(this.rateTimeText()).fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1)
         Button(this.rateLoading ? '更新中…' : '立即更新汇率').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).enabled(!this.rateLoading).onClick(() => this.refreshRates())
       }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10)
+      // P0-4：当前参考汇率（对人民币，1 外币 = X CNY，2 位小数）
+      Column({ space: 6 }) {
+        Text('当前参考汇率（对人民币）').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
+        ForEach(this.rateRows(), (line: string) => {
+          Text(line).fontSize(13).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
+        }, (line: string) => line)
+      }.width('100%').padding(12).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.bg_card')).borderRadius(10)
       Text('主题').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
       Flex({ wrap: FlexWrap.Wrap }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontSize(13).fontColor(this.theme === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }.width('100%')
       Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())

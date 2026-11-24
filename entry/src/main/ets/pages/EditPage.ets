@@ -3,6 +3,8 @@ import { common } from '@kit.AbilityKit';
 import { SubscriptionDao, SubscriptionItem, CycleUnit } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
+import { RatesManager } from '../data/RatesManager';
+import { SettingsManager } from '../data/SettingsManager';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
@@ -34,6 +36,8 @@ struct EditPage {
   @Local iconValue: string = '';
   @Local presetKey: string = '';
   @Local loaded: boolean = false;
+  /** 全局显示币种（P0-4：外币时在金额下方标出与人民币的换算参考） */
+  @Local displayCurrency: string = 'CNY';
   /** 用户选的扣款日（epochDay），0 表示未选（用默认推算） */
   @Local nextBillingEpoch: number = 0;
   private item: SubscriptionItem = new SubscriptionItem();
@@ -45,6 +49,25 @@ struct EditPage {
     this.editId = (params !== null && params['id'] !== undefined) ? params['id'] : 0;
     if (this.editId > 0) this.loadItem();
     else this.loaded = true;
+    this.loadDisplayCurrency();
+  }
+
+  private async loadDisplayCurrency(): Promise<void> {
+    try {
+      const manager = await SettingsManager.create(this.getUIContext().getHostContext() as common.UIAbilityContext);
+      this.displayCurrency = (await manager.get()).displayCurrency;
+    } catch (e) {
+      this.displayCurrency = 'CNY';
+    }
+  }
+
+  /** P0-4：所选币种与显示币种不同时，给出「1 外币 ≈ X 人民币」参考（2 位小数） */
+  private currencyHint(): string {
+    if (this.currency === this.displayCurrency) return '';
+    const rates = RatesManager.getInstance().current;
+    const value = rates.convert(1, this.currency, 'CNY');
+    if (!Number.isFinite(value) || value <= 0) return '';
+    return `1 ${this.currency} ≈ ${value.toFixed(2)} CNY`;
   }
 
   private async loadItem(): Promise<void> {
@@ -178,6 +201,10 @@ struct EditPage {
                 Text(currencyInfo.code).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.currency = currencyInfo.code; });
               }, (currencyInfo: CurrencyInfo) => currencyInfo.code)
             }.width('100%').margin({ top: 6 })
+            if (this.currencyHint().length > 0) {
+              Text(this.currencyHint() + '（参考汇率，仅作换算提示）').fontSize(11)
+                .fontColor($r('app.color.text_secondary')).width('100%').maxLines(2).textAlign(TextAlign.Start);
+            }
             this.sectionTitle('周期')
             Row({ space: 8 }) {
               TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })

@@ -52,7 +52,7 @@ export struct SummaryHeader {
           Text('周期支出').fontSize(13).fontColor('#FFFFFF').opacity(0.8).maxLines(1);
           Text(formatAmount(this.total(), this.currency)).fontSize(30).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Button(`${this.currency} · ${currencyName(this.currency)} ▾`).fontSize(11).fontColor('#FFFFFF').backgroundColor('#33FFFFFF')
+        Button(`${currencyName(this.currency)} (${this.currency}) ▾`).fontSize(11).fontColor('#FFFFFF').backgroundColor('#33FFFFFF')
           .borderRadius(16).onClick(() => { this.currencyOpen = true; });
       }.width('100%').alignItems(VerticalAlign.Top)
       Row({ space: 5 }) {
@@ -114,7 +114,7 @@ export struct SummaryHeader {
         Text('选择币种').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
         ForEach(CURRENCIES, (item: CurrencyInfo) => {
           Row() {
-            Text(`${item.code} · ${item.name}`).fontSize(15).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
+            Text(`${item.name} (${item.code})`).fontSize(15).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
             Text(item.code === this.currency ? '✓' : '').fontSize(15).fontColor($r('app.color.accent')).maxLines(1);
           }.width('100%').padding(10).onClick(() => { this.onCurrencyChange(item.code); this.currencyOpen = false; });
         }, (item: CurrencyInfo) => item.code);
