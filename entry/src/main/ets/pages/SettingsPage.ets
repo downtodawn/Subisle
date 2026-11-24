@@ -122,7 +122,7 @@ export struct SettingsPage {
       }.width('100%').justifyContent(FlexAlign.Start)
       Text('提醒').fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
       Button(this.calendarTestLoading ? '正在测试日历同步…' : '测试日历同步').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
-      Row() {
+      Row({ space: 8 }) {
         Text('系统通知权限').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
         Text(this.notificationEnabled ? '已开启' : '未开启').fontColor(this.notificationEnabled ? '#16A34A' : '#B91C1C').maxLines(1)
         if (!this.notificationEnabled) Button('去开启').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.enableNotifications())
