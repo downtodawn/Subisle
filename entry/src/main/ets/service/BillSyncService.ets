@@ -12,7 +12,20 @@ import { LocalDateLite } from '../utils/LocalDateLite';
  *  - 幂等：同一订阅同一天只会有一条记录，重复调用不会重复入账。
  */
 export class BillSyncService {
+  /** 并发锁：reloadAll 与「编辑后重算」可能同时触发，避免两边都判定「不存在」而重复入账 */
+  private static inFlight: Promise<number> | null = null;
+
   static async syncAll(context: common.Context): Promise<number> {
+    if (BillSyncService.inFlight !== null) return BillSyncService.inFlight;
+    BillSyncService.inFlight = BillSyncService.doSync(context);
+    try {
+      return await BillSyncService.inFlight;
+    } finally {
+      BillSyncService.inFlight = null;
+    }
+  }
+
+  private static async doSync(context: common.Context): Promise<number> {
     const subs: SubscriptionItem[] = await SubscriptionDao.getAll(context);
     const payments: PaymentItem[] = await PaymentDao.getAll(context);
     const today: LocalDateLite = LocalDateLite.today();
@@ -45,7 +58,12 @@ export class BillSyncService {
 
   /** 编辑某条订阅后重算它的实际账单：先删自动账单，再整体补跑（手动账单保留） */
   static async resyncSubscription(context: common.Context, subscriptionId: number): Promise<void> {
+    // 等正在跑的同步结束，避免它把刚删掉的账单又写回来
+    if (BillSyncService.inFlight !== null) {
+      try { await BillSyncService.inFlight; } catch (error) { /* 忽略上一次同步的错误 */ }
+    }
     await PaymentDao.deleteAutoForSubscription(context, subscriptionId);
+    BillSyncService.inFlight = null;
     await BillSyncService.syncAll(context);
   }
 

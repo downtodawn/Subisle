@@ -1092,3 +1092,10 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 3. **确认已付款后不重排提醒**：扣款日已后推，Index.confirmPaid 补 `Scheduler.schedule()`
 4. **名称为空点保存没反应**：改为 Toast 提示「请先填写订阅名称」
 遗留（待解锁验证）：以上 4 项 + 上一批 6 项的行为验证；选服务页标签高亮等用户裁决
+
+## 2026-11-25 04:00-04:10 自动任务（设备锁屏 → 代码级修复）
+时段：空闲；设备：有（锁屏，`aa start` 也起不来进程，无法验证）
+1. **BillSyncService 并发锁**：`reloadAll` 与「编辑后重算」可能同时触发 → 两边都判「该账期不存在」会重复入账；现在用 static inFlight Promise 串行化，`resyncSubscription` 会先等旧任务结束
+2. **数据库层幂等兜底**：新增 `CREATE UNIQUE INDEX idx_payments_sub_day ON payments(subscriptionId, billingDay)`（建索引失败时先删重复再重试，全程 try/catch 不影响启动）
+   注：真机锁屏时 App 起不来，索引代码尚未被执行验证；等解锁后会随启动自动建
+遗留：以上 2 项 + 之前 10 项的行为验证；选服务页标签高亮待裁决

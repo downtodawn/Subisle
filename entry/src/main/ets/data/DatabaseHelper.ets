@@ -144,6 +144,20 @@ export class DatabaseHelper {
       ');'
     );
 
+    // 幂等兜底：同一订阅同一天只允许一条账单（并发写入时由数据库拦掉）
+    // 老库里可能已有重复数据，先清重复再建索引，任何一步失败都不影响启动
+    try {
+      await rdb.executeSql('CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_sub_day ON payments(subscriptionId, billingDay);');
+    } catch (indexError) {
+      console.error('账单唯一索引建失败，先清重复数据:', JSON.stringify(indexError));
+      try {
+        await rdb.executeSql('DELETE FROM payments WHERE id NOT IN (SELECT MIN(id) FROM payments GROUP BY subscriptionId, billingDay);');
+        await rdb.executeSql('CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_sub_day ON payments(subscriptionId, billingDay);');
+      } catch (retryError) {
+        console.error('清重复后仍未建成唯一索引（忽略，不影响使用）:', JSON.stringify(retryError));
+      }
+    }
+
     await rdb.executeSql(
       'CREATE TABLE IF NOT EXISTS topups (' +
       'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
