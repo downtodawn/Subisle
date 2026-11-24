@@ -16,7 +16,6 @@ export struct SettingsPage {
   @Local minuteText: string = '0';
   @Local theme: ThemeMode = 'SYSTEM';
   @Local status: string = '';
-  @Local importPath: string = '';
   @Local rateUpdatedAt: number = 0;
   @Local rateLoading: boolean = false;
   @Local notificationEnabled: boolean = false;
@@ -132,10 +131,18 @@ export struct SettingsPage {
   private async saveTime(): Promise<void> {
     if (this.manager !== null) await this.manager.setNotifyTime(Number(this.hourText) || 0, Number(this.minuteText) || 0);
   }
-  private async backup(): Promise<void> { try { this.status = `已导出：${await BackupManager.export(this.context())}`; } catch (_e) { this.status = '导出失败'; } }
-  private async importBackup(): Promise<void> {
-    try { await BackupManager.import(this.context(), this.importPath.trim()); this.status = '备份已导入'; }
-    catch (_e) { this.status = '导入失败，请检查文件路径和 JSON 格式'; }
+  private async backup(): Promise<void> {
+    try {
+      const uri = await BackupManager.exportPicked(this.context());
+      this.status = uri.length > 0 ? '备份已导出到你选择的位置' : '已取消导出';
+    } catch (_e) { this.status = '导出失败'; }
+  }
+  private async importPicked(): Promise<void> {
+    try {
+      const ok = await BackupManager.importPicked(this.context());
+      this.status = ok ? '备份已导入（已覆盖现有订阅）' : '已取消导入';
+      if (ok) { await this.load(); }
+    } catch (_e) { this.status = '导入失败：文件格式不受支持或已损坏'; }
   }
   private async clearData(): Promise<void> {
     try {
@@ -223,9 +230,8 @@ export struct SettingsPage {
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.width('100%').onClick(() => router.pushUrl({ url: 'pages/TrashPage' }))
         Divider().color($r('app.color.bg_page'))
-        Button('导出 JSON 备份').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
-        TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontSize(13).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).width('100%').onChange((value: string) => { this.importPath = value; })
-        Button('从路径导入备份').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
+        Button('导出备份文件').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
+        Button('从文件导入备份').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importPicked())
         Button('清空订阅数据').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => {
           AlertDialog.show({
             title: '清空所有订阅数据',

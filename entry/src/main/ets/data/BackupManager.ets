@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import fs from '@ohos.file.fs';
+import { picker } from '@kit.CoreFileKit';
 import { DatabaseHelper } from './DatabaseHelper';
 import { SubscriptionDao, SubscriptionItem } from './dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
@@ -75,5 +76,37 @@ export class BackupManager {
       store.rollBack();
       throw new Error(`导入失败，已回滚原数据：${JSON.stringify(error)}`);
     }
+  }
+
+  /** P2-1：导出到用户自己选的位置（DocumentViewPicker），解决了「文件写进沙箱用户拿不到」 */
+  static async exportPicked(context: common.UIAbilityContext): Promise<string> {
+    const payload = new BackupPayload();
+    payload.subscriptions = await SubscriptionDao.getAll(context);
+    const body = JSON.stringify(payload).replace(/__ob_/g, '');
+    const documentPicker = new picker.DocumentViewPicker(context);
+    const uris = await documentPicker.save({ newFileNames: [`subnook-backup-${BackupManager.stamp()}.json`] });
+    if (uris.length === 0) return '';
+    const file = fs.openSync(uris[0], fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    try { fs.writeSync(file.fd, body); } finally { fs.closeSync(file); }
+    return uris[0];
+  }
+
+  /** P2-1：从用户选的文件导入（先拷进沙箱再用原有校验+事务导入逻辑） */
+  static async importPicked(context: common.UIAbilityContext): Promise<boolean> {
+    const documentPicker = new picker.DocumentViewPicker(context);
+    const uris = await documentPicker.select({ maxSelectNumber: 1 });
+    if (uris.length === 0) return false;
+    const tmp = `${context.filesDir}/import-${Date.now()}.json`;
+    const src = fs.openSync(uris[0], fs.OpenMode.READ_ONLY);
+    const dst = fs.openSync(tmp, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    try { fs.copyFileSync(src.fd, dst.fd); } finally { fs.closeSync(src); fs.closeSync(dst); }
+    await BackupManager.import(context, tmp);
+    return true;
+  }
+
+  private static stamp(): string {
+    const d = new Date();
+    const pad = (n: number): string => `${n}`.padStart(2, '0');
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
   }
 }
