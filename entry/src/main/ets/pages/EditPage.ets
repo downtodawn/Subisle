@@ -52,7 +52,7 @@ struct EditPage {
       const found = await SubscriptionDao.get(this.context(), this.editId);
       if (found !== null) {
       this.item = found;
-      this.name = found.name; this.amountText = `${found.amount}`; this.currency = found.currency;
+      this.name = found.name; this.amountText = Number.isInteger(found.amount) ? `${found.amount}` : found.amount.toFixed(2); this.currency = found.currency;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
       this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
       this.payMethod = ['微信', '支付宝', '银行卡', 'Google Play', '其他'].includes(found.payMethod) ? found.payMethod : '其他';
@@ -104,7 +104,7 @@ struct EditPage {
     if (this.name.trim().length === 0) return;
     const today = LocalDateLite.today();
     const count = Math.max(1, Number(this.cycleCountText) || 1);
-    this.item.name = this.name.trim(); this.item.amount = Math.max(0, Number(this.amountText) || 0);
+    this.item.name = this.name.trim(); this.item.amount = Math.min(1000000, Math.max(0, Number(this.amountText) || 0));
     this.item.iconType = this.presetKey.length > 0 ? 'PRESET' : 'TEXT';
     this.item.iconValue = this.iconValue.length > 0 ? this.iconValue : this.name.trim().substring(0, 1).toUpperCase();
     this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;

@@ -244,7 +244,7 @@ export struct StatsPage {
           Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
         }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
         }
-        Text(this.viewMode === '年' ? '分类占比（按活跃订阅年成本）' : '分类占比（按活跃订阅月均成本）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
+        Text(this.viewMode === '年' ? '分类占比（按活跃订阅年成本）' : '分类占比（按活跃订阅月均成本）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
         Stack({ alignContent: Alignment.Center }) {
           Canvas(this.categoryCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onAreaChange((_o: Area, nw: Area) => { const w = Number(nw.width); if (w > 60 && Math.abs(w - this.catCanvasWidth) > 4) { this.catCanvasWidth = w; this.drawCategory(); } })
             .onReady(() => this.drawCategory());

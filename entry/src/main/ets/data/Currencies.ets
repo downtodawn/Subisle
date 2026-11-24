@@ -19,7 +19,7 @@ export function formatAmount(value: number, code: string): string {
   const symbol = info === undefined ? code : info.symbol;
   // 防御：NaN / Infinity / 超大数（数据异常时不要显示天文数字）
   if (!Number.isFinite(value)) return `${symbol}0`;
-  if (Math.abs(value) >= 1e13) return `${symbol}--`;
+  if (Math.abs(value) >= 1e9) return `${symbol}--`;
   const sign = value < 0 ? '-' : '';
   const parts = Math.abs(value).toFixed(decimals).split('.');
   const integer = parts[0] === undefined ? '0' : parts[0];
