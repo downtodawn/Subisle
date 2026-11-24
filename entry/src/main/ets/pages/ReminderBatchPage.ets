@@ -16,7 +16,11 @@ struct ReminderBatchPage {
 
   aboutToAppear(): void { this.loadItems(); }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
-  private async loadItems(): Promise<void> { this.items = await SubscriptionDao.getAll(this.context()); }
+  private async loadItems(): Promise<void> {
+    const all: SubscriptionItem[] = await SubscriptionDao.getAll(this.context());
+    // P1-3：垃圾桶里的订单不参与批量提醒
+    this.items = all.filter((item: SubscriptionItem) => item.deletedAt === 0);
+  }
   private isSelected(id: number): boolean { return this.selectedIds.includes(id); }
   private toggleSelected(id: number): void {
     this.selectedIds = this.isSelected(id) ? this.selectedIds.filter((value: number) => value !== id) : [...this.selectedIds, id];

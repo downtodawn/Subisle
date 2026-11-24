@@ -44,7 +44,9 @@ export default class EntryFormAbility extends FormExtensionAbility {
   private async refreshForm(formId: string): Promise<void> {
     try {
       const context: common.Context = this.context;
-      const subs: SubscriptionItem[] = await SubscriptionDao.getAll(context);
+      const all: SubscriptionItem[] = await SubscriptionDao.getAll(context);
+      // P1-3：小组件不显示已进入垃圾桶的订单
+      const subs: SubscriptionItem[] = all.filter((item: SubscriptionItem) => item.deletedAt === 0);
       const data: WidgetData = EntryFormAbility.buildData(subs);
       await formProvider.updateForm(formId, formBindingData.createFormBindingData(data));
     } catch (_error) {

@@ -19,6 +19,7 @@ export class Scheduler {
     try { workScheduler.startWork(work); } catch (_error) { /* 前台补偿仍会执行 */ }
 
     const subscriptions = await SubscriptionDao.getAll(context);
-    for (const sub of subscriptions) await NotificationService.schedule(context, sub);
+    // P1-3：已删除（垃圾桶）的订单不再排提醒
+    for (const sub of subscriptions) { if (sub.deletedAt === 0) await NotificationService.schedule(context, sub); }
   }
 }

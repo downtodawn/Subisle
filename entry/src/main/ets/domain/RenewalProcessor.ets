@@ -42,7 +42,8 @@ export class RenewalProcessor {
       const today = new LocalDateLite(now.getFullYear(), now.getMonth() + 1, now.getDate());
       const timeReached = now.getHours() * 60 + now.getMinutes() >= settings.notifyHour * 60 + settings.notifyMinute;
       for (const original of await this.repository.getAll()) {
-        if (!original.active) continue;
+        // P1-3：垃圾桶里的订单不参与续费/提醒
+        if (!original.active || original.deletedAt > 0) continue;
         const sub = Installments.normalize(await this.rollAutoRenew(original, today));
         let changed = sub !== original;
         if (sub.active) changed = await this.remind(sub, today, timeReached) || changed;

@@ -38,7 +38,7 @@ export struct StatsPage {
     setTimeout(() => { this.drawCategory(); this.drawBars(); }, 60);
   }
 
-  private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active); }
+  private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active && s.deletedAt === 0); }
   private monthStart(): LocalDateLite { return new LocalDateLite(this.year, this.month, 1); }
   private monthEnd(): LocalDateLite { return new LocalDateLite(this.year, this.month, LocalDateLite.daysInMonth(this.year, this.month)); }
   private monthTitle(): string { return this.viewMode === '年' ? `${this.year}年` : `${this.year}年${this.month}月`; }

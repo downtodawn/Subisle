@@ -27,6 +27,12 @@ export struct SettingsPage {
   private store: AppStore = AppStore.getInstance();
 
   aboutToAppear(): void { this.load(); this.loadNotificationState(); }
+
+  /** P0-5：首页切换币种后，设置页的选中态要跟着变（两个页面共用同一个状态） */
+  @Monitor('store.displayCurrency')
+  onDisplayCurrencyChanged(): void {
+    this.currency = this.store.displayCurrency;
+  }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private async load(): Promise<void> {
     this.manager = await SettingsManager.create(this.context());
