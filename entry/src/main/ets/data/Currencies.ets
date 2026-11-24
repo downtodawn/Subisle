@@ -6,7 +6,7 @@ export interface CurrencyInfo {
   decimals: number;
 }
 export const CURRENCIES: CurrencyInfo[] = [
-  { code: 'CNY', name: '人民币', symbol: 'CN¥', decimals: 2 },
+  { code: 'CNY', name: '人民币', symbol: '¥', decimals: 2 },
   { code: 'HKD', name: '港币', symbol: 'HK$', decimals: 2 },
   { code: 'TWD', name: '台币', symbol: 'NT$', decimals: 2 },
   { code: 'JPY', name: '日元', symbol: 'JP¥', decimals: 0 },

@@ -30,9 +30,8 @@ ICONS.set('bubei', $rawfile('presets/bubei.png'));
 ICONS.set('12306', $rawfile('presets/12306.png'));
 ICONS.set('didi', $rawfile('presets/didi.png'));
 ICONS.set('ctrip', $rawfile('presets/ctrip.png'));
-ICONS.set('any_wordbook', $rawfile('presets/any_wordbook.png'));
 
-const FALLBACK: Resource = $rawfile('presets/any_wordbook.png');
+const FALLBACK: Resource = $rawfile('presets/liuyun_music.png');
 
 /** 该预设是否有本地品牌图标 */
 export function hasPresetIcon(key: string): boolean {

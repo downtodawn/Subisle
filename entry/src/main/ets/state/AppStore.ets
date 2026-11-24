@@ -2,6 +2,7 @@ import { AppStorageV2 } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { DatabaseHelper, TableName } from '../data/DatabaseHelper';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
+import { BillSyncService } from '../service/BillSyncService';
 
 /**
  * 全局单一状态树（状态管理 V2）
@@ -16,10 +17,13 @@ export class AppStore {
   @Trace navTab: number = 0;
   /** 从统计页点分类图例时，暂存要筛选的分类（首页消费后清空） */
   @Trace pendingCategory: string = '';
+  /** 每次数据重载自增，供页面 @Monitor 监听「数据变了」（数组替换但长度不变也能触发） */
+  @Trace reloadTick: number = 0;
 
   private appContext: common.Context | null = null;
   private reloadTimer: number = -1;
   private isSubscribed: boolean = false;
+  private syncing: boolean = false;
 
   static getInstance(): AppStore {
     const store = AppStorageV2.connect(AppStore, 'GlobalAppStore', () => new AppStore());
@@ -85,8 +89,16 @@ export class AppStore {
     if (this.appContext === null) {
       return;
     }
+    // 先补写「到期但还没入账」的实际账单，再读订阅（避免统计页日历没数据）
+    if (!this.syncing) {
+      this.syncing = true;
+      try { await BillSyncService.syncAll(this.appContext); }
+      catch (error) { console.error('账单同步失败:', JSON.stringify(error)); }
+      finally { this.syncing = false; }
+    }
     const latest = await SubscriptionDao.getAll(this.appContext);
     this.subs = latest;
     this.loaded = true;
+    this.reloadTick = this.reloadTick + 1;
   }
 }

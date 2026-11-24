@@ -123,8 +123,9 @@ struct EditPage {
       } else {
         Text(preset.short).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(48).height(48).textAlign(TextAlign.Center).borderRadius(12).backgroundColor(preset.color)
       }
-      Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(2).width(70).textAlign(TextAlign.Center)
-    }.width('25%').padding({ top: 6, bottom: 6 }).onClick(() => {
+      Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%').textAlign(TextAlign.Center)
+    }.width('100%').padding({ top: 6, bottom: 6 }).onClick(() => {
       this.name = preset.name;
       this.category = preset.category;
       this.iconColor = preset.color;
@@ -340,16 +341,16 @@ struct EditPage {
               }.width('100%')
               Scroll() {
                 Column() {
-                  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                  Grid() {
                     ForEach(PRESET_APPS.filter((preset: PresetApp) => {
                       const hitCategory: boolean = this.presetCategory === '全部' || preset.category === this.presetCategory;
                       const keyword: string = this.iconSearch.trim().toLowerCase();
                       const hitKeyword: boolean = keyword.length === 0 || preset.name.toLowerCase().includes(keyword) || preset.category.toLowerCase().includes(keyword);
                       return hitCategory && hitKeyword;
                     }), (preset: PresetApp) => {
-                      this.presetTile(preset)
+                      GridItem() { this.presetTile(preset) }
                     }, (preset: PresetApp) => preset.key)
-                  }.width('100%')
+                  }.columnsTemplate('1fr 1fr 1fr 1fr').columnsGap(8).rowsGap(12).width('100%')
                 if (this.iconSearch.trim().length > 0 && PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
                   Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconType = 'TEXT'; this.iconPickerOpen = false; })
                 }

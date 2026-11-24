@@ -12,6 +12,16 @@ function statsRates(): RateTable {
   return RatesManager.getInstance().current;
 }
 
+/** 分类占比的一段（颜色 + 名称 + 金额 + 占比 + 起止角） */
+class Slice {
+  name: string = '';
+  value: number = 0;
+  ratio: number = 0;
+  color: string = '#0F9D8A';
+  from: number = 0;
+  to: number = 0;
+}
+
 @ComponentV2
 export struct StatsPage {
   @Local store: AppStore = AppStore.getInstance();
@@ -19,23 +29,39 @@ export struct StatsPage {
   @Local month: number = LocalDateLite.today().month;
   @Local selectedDay: number = LocalDateLite.today().day;
   @Local payments: PaymentItem[] = [];
-  @Local selectedBar: number = 0;
   @Local viewMode: string = '月';
+  /** 点击扇形后在圆心显示的分类（空串=显示总额） */
+  @Local pickedCategory: string = '';
   private categoryCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   @Local catCanvasWidth: number = 360;
-  private trendCanvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
-  @Local canvasWidth: number = 360;
   private palette: string[] = ['#0F9D8A', '#F59E0B', '#6366F1', '#EC4899', '#14B8A6', '#8B5CF6', '#EF4444', '#64748B'];
+  /** 环形图几何（vp） */
+  private readonly ringOuter: number = 100;
+  private readonly ringWidth: number = 48;
+  private slices: Slice[] = [];
 
   aboutToAppear(): void {
     this.selectDefaultDay();
-    const context = this.store.getContext();
-    if (context !== null) { PaymentDao.getAll(context).then((items: PaymentItem[]) => { this.payments = items; }).catch((error: BusinessError) => { console.error('load payments failed:', JSON.stringify(error)); this.payments = []; }); }
+    this.loadPayments();
   }
 
-  @Monitor('store.subs.length', 'payments.length')
+  /** 数据重载（新增/编辑/删除订阅都会触发）→ 重新拉账单并重画圆环 */
+  @Monitor('store.reloadTick')
   onDataChanged(): void {
-    setTimeout(() => { this.drawCategory(); this.drawBars(); }, 60);
+    this.loadPayments();
+    setTimeout(() => { this.drawCategory(); }, 60);
+  }
+
+  private loadPayments(): void {
+    const context = this.store.getContext();
+    if (context === null) return;
+    PaymentDao.getAll(context).then((items: PaymentItem[]) => {
+      this.payments = items;
+      setTimeout(() => { this.drawCategory(); }, 30);
+    }).catch((error: BusinessError) => {
+      console.error('load payments failed:', JSON.stringify(error));
+      this.payments = [];
+    });
   }
 
   private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active && s.deletedAt === 0); }
@@ -77,9 +103,11 @@ export struct StatsPage {
     if (day <= 0) return 0;
     const date = new LocalDateLite(this.year, this.month, day);
     const rates = statsRates();
-    if (date.toEpochDay() < LocalDateLite.today().toEpochDay()) {
-      return this.paidOn(date).reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
+    const paid = this.paidOn(date);
+    if (paid.length > 0) {
+      return paid.reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
     }
+    if (date.toEpochDay() < LocalDateLite.today().toEpochDay()) return 0;
     return this.predictedOn(date).reduce((sum: number, sub: SubscriptionItem) =>
       sum + rates.convert(Billing.amountOn(sub, date), sub.currency, 'CNY'), 0);
   }
@@ -109,101 +137,181 @@ export struct StatsPage {
   private dayBills(): string[] {
     const date = new LocalDateLite(this.year, this.month, this.selectedDay);
     const lines: string[] = [];
-    if (date.toEpochDay() < LocalDateLite.today().toEpochDay()) {
-      this.paidOn(date).forEach((payment: PaymentItem) => {
+    const paid = this.paidOn(date);
+    if (paid.length > 0) {
+      paid.forEach((payment: PaymentItem) => {
         const sub = this.subForPayment(payment);
-        lines.push(`${sub === undefined ? '订阅' : sub.name}｜${payment.amount.toFixed(2)} ${payment.currency}（${this.money(statsRates().convert(payment.amount, payment.currency, 'CNY'))}）`);
+        lines.push(`${sub === undefined ? '订阅' : sub.name}｜${formatAmount(payment.amount, payment.currency)}`);
       });
-    } else {
-      this.predictedOn(date).forEach((sub: SubscriptionItem) => {
-        const amount = Billing.amountOn(sub, date);
-        lines.push(`${sub.name}｜${amount.toFixed(2)} ${sub.currency}（${this.money(statsRates().convert(amount, sub.currency, 'CNY'))}）`);
-      });
+      return lines;
     }
+    this.predictedOn(date).forEach((sub: SubscriptionItem) => {
+      const amount = Billing.amountOn(sub, date);
+      lines.push(`${sub.name}｜${formatAmount(amount, sub.currency)}（预计）`);
+    });
     return lines;
   }
   private dayTotal(): number { return this.dailyAmount(this.selectedDay); }
-  private categories(): string[] {
-    const values: string[] = [];
-    this.activeSubs().forEach((sub: SubscriptionItem) => { if (!values.includes(sub.category)) values.push(sub.category); });
-    return values;
-  }
+
+  // ───────── 分类占比 ─────────
   private categoryCost(category: string): number {
     const rates = statsRates();
     return this.activeSubs().filter((sub: SubscriptionItem) => sub.category === category)
       .reduce((sum: number, sub: SubscriptionItem) => sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
   }
   private categoryTotal(): number { return this.monthlyAvg(); }
+  /** 有消费的分类，按金额从大到小 */
+  private rankList(): string[] {
+    const names: string[] = [];
+    this.activeSubs().forEach((sub: SubscriptionItem) => { if (!names.includes(sub.category)) names.push(sub.category); });
+    names.sort((a: string, b: string) => this.categoryCost(b) - this.categoryCost(a));
+    return names.filter((name: string) => this.categoryCost(name) > 0);
+  }
+  private colorOf(name: string): string {
+    const index = this.rankList().indexOf(name);
+    return this.palette[(index < 0 ? 0 : index) % this.palette.length];
+  }
+  /** 左列 = 前一半（列优先） */
+  private legendLeft(): string[] {
+    const list = this.rankList();
+    const half = Math.ceil(list.length / 2);
+    return list.slice(0, half);
+  }
+  private legendRight(): string[] {
+    const list = this.rankList();
+    const half = Math.ceil(list.length / 2);
+    return list.slice(half);
+  }
+
   private drawCategory(): void {
-    const names = this.categories(); const total = this.categoryTotal();
+    const list = this.rankList();
+    const total = this.categoryTotal();
     const w = this.catCanvasWidth > 60 ? this.catCanvasWidth : 360;
-    const cx = w / 2; const cy = 85; const r = 56;
-    this.categoryCanvas.clearRect(0, 0, w, 170);
-    if (total <= 0) return;
+    const cy = this.ringOuter + 18;
+    this.categoryCanvas.clearRect(0, 0, w, cy * 2);
+    if (total <= 0 || list.length === 0) { this.slices = []; return; }
+    const midR = this.ringOuter - this.ringWidth / 2;
     let angle = -Math.PI / 2;
-    names.forEach((name: string, index: number) => {
-      const value = this.categoryCost(name); if (value <= 0) return;
-      const next = angle + value / total * Math.PI * 2;
-      this.categoryCanvas.beginPath(); this.categoryCanvas.arc(cx, cy, r, angle, next);
-      this.categoryCanvas.lineWidth = 22; this.categoryCanvas.strokeStyle = this.palette[index % this.palette.length];
-      this.categoryCanvas.stroke(); angle = next;
+    const built: Slice[] = [];
+    list.forEach((name: string, index: number) => {
+      const value = this.categoryCost(name);
+      const ratio = value / total;
+      const from = angle;
+      const to = angle + ratio * Math.PI * 2;
+      const s = new Slice();
+      s.name = name; s.value = value; s.ratio = ratio; s.from = from; s.to = to;
+      s.color = this.palette[index % this.palette.length];
+      built.push(s);
+      this.categoryCanvas.beginPath();
+      this.categoryCanvas.arc(w / 2, cy, midR, from, to);
+      this.categoryCanvas.lineWidth = this.ringWidth;
+      this.categoryCanvas.strokeStyle = s.color;
+      this.categoryCanvas.stroke();
+      angle = to;
     });
+    this.slices = built;
+    // ≥12% 的扇区内写金额（白字加粗），<12% 不放文字避免重叠
+    this.categoryCanvas.textAlign = 'center';
+    this.categoryCanvas.textBaseline = 'middle';
+    built.forEach((s: Slice) => {
+      if (s.ratio < 0.12) return;
+      const mid = (s.from + s.to) / 2;
+      const x = w / 2 + Math.cos(mid) * midR;
+      const y = cy + Math.sin(mid) * midR;
+      this.categoryCanvas.fillStyle = '#FFFFFF';
+      this.categoryCanvas.font = 'bold 13px sans-serif';
+      this.categoryCanvas.fillText(this.money(s.value), x, y);
+    });
+    this.drawCenter(w, cy);
   }
-  private futureMonths(): LocalDateLite[] {
-    const today = LocalDateLite.today(); const first = new LocalDateLite(today.year, today.month, 1); const months: LocalDateLite[] = [];
-    for (let i = 0; i < 12; i++) months.push(first.plusMonthsWithAnchor(i, 1));
-    return months;
-  }
-  private barAmount(index: number): number {
-    const month = this.futureMonths()[index]; if (month === undefined) return 0;
-    const from = index === 0 && LocalDateLite.today().toEpochDay() > month.toEpochDay() ? LocalDateLite.today() : month;
-    const to = new LocalDateLite(month.year, month.month, LocalDateLite.daysInMonth(month.year, month.month)); const rates = statsRates();
-    return this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
-      sum + rates.convert(Billing.upcomingCost(sub, from, to), sub.currency, 'CNY'), 0);
-  }
-  private drawBars(): void {
-    const months = this.futureMonths();
-    const w = this.canvasWidth > 60 ? this.canvasWidth : 360;
-    this.trendCanvas.clearRect(0, 0, w, 170);
-    const step = (w - 16) / 12;
-    const barW = Math.max(4, Math.min(24, step * 0.6));
-    let max = 1; let highIndex = 0;
-    months.forEach((_month: LocalDateLite, i: number) => { const value = this.barAmount(i); if (value > max) { max = value; highIndex = i; } });
-    months.forEach((_month: LocalDateLite, i: number) => {
-      const value = this.barAmount(i); if (value <= 0) return;
-      const height = value / max * 105; const x = 8 + i * step + (step - barW) / 2;
-      this.trendCanvas.fillStyle = this.palette[0]; this.trendCanvas.fillRect(x, 135 - height, barW, height);
-      if (i === highIndex) {
-        this.trendCanvas.fillStyle = '#9CA3AF'; this.trendCanvas.font = '10px sans-serif'; this.trendCanvas.textAlign = 'center';
-        this.trendCanvas.fillText(this.compact(value), x + barW / 2, 128 - height);
+
+
+  /** 从资源取主题色（Canvas 的 fillStyle 只吃字符串，不能用 $r） */
+  private themeColor(primary: boolean): string {
+    try {
+      const res = this.getUIContext().getHostContext()?.resourceManager;
+      if (res !== undefined) {
+        const id = primary ? $r('app.color.text_primary').id : $r('app.color.text_secondary').id;
+        const value = res.getColorSync(id);
+        return '#' + (value & 0xFFFFFF).toString(16).padStart(6, '0');
       }
+    } catch (error) {
+      console.error('读取主题色失败:', JSON.stringify(error));
+    }
+    return primary ? '#F5F5F7' : '#8E8E93';
+  }
+
+  private drawCenter(w: number, cy: number): void {
+    const picked = this.pickedCategory;
+    this.categoryCanvas.textAlign = 'center';
+    this.categoryCanvas.textBaseline = 'middle';
+    if (picked.length > 0) {
+      const value = this.categoryCost(picked);
+      this.categoryCanvas.fillStyle = this.themeColor(false);
+      this.categoryCanvas.font = '12px sans-serif';
+      this.categoryCanvas.fillText(picked, w / 2, cy - 16);
+      this.categoryCanvas.fillStyle = this.themeColor(true);
+      this.categoryCanvas.font = 'bold 20px sans-serif';
+      this.categoryCanvas.fillText(this.money(value), w / 2, cy + 10);
+      return;
+    }
+    this.categoryCanvas.fillStyle = this.themeColor(false);
+    this.categoryCanvas.font = '12px sans-serif';
+    this.categoryCanvas.fillText(this.viewMode === '年' ? '年均支出' : '月均支出', w / 2, cy - 16);
+    this.categoryCanvas.fillStyle = this.themeColor(true);
+    this.categoryCanvas.font = 'bold 22px sans-serif';
+    this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 10);
+  }
+
+  /** 点圆环：命中扇区则显示该分类，再点一次恢复总额 */
+  private handleRingTap(x: number, y: number): void {
+    const w = this.catCanvasWidth > 60 ? this.catCanvasWidth : 360;
+    const cy = this.ringOuter + 18;
+    const dx = x - w / 2; const dy = y - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < this.ringOuter - this.ringWidth || dist > this.ringOuter + 6) return;
+    let angle = Math.atan2(dy, dx);
+    while (angle < -Math.PI / 2) angle += Math.PI * 2;
+    let hit = '';
+    this.slices.forEach((s: Slice) => {
+      if (angle >= s.from && angle < s.to) hit = s.name;
     });
+    this.pickedCategory = hit === this.pickedCategory ? '' : hit;
+    this.drawCategory();
   }
-  private rankedSubs(): SubscriptionItem[] {
-    const items = [...this.activeSubs()]; const rates = statsRates();
-    const period = this.viewMode === '年' ? 'YEAR' : 'MONTH';
-    items.sort((a: SubscriptionItem, b: SubscriptionItem) =>
-      rates.convert(Billing.periodCost(b, period), b.currency, 'CNY') - rates.convert(Billing.periodCost(a, period), a.currency, 'CNY'));
-    return items.slice(0, 10);
-  }
-  private rankCost(sub: SubscriptionItem): number { return statsRates().convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'); }
+
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
   private selectedTitle(): string { return `${this.month}月${this.selectedDay}日 账单`; }
+
+  @Builder
+  private legendItem(name: string) {
+    Row({ space: 5 }) {
+      Text('●').fontSize(10).fontColor(this.colorOf(name)).maxLines(1);
+      Text(name).fontSize(11).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+      Text(`${this.money(this.categoryCost(name))} (${(this.categoryTotal() > 0 ? this.categoryCost(name) / this.categoryTotal() * 100 : 0).toFixed(1)}%)`)
+        .fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(1);
+    }.width('100%').onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; });
+  }
 
   build() {
     Scroll() {
       Column({ space: 12 }) {
+        // 顶部：分段胶囊（月/年）居左 + 月份切换
         Row() {
-          Text('‹').fontSize(26).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(-1));
-          Text(this.monthTitle()).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
-          Text('›').fontSize(26).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(1));
           Row({ space: 4 }) {
             ForEach(['月', '年'], (mode: string) => {
-              Text(mode).fontSize(12).fontColor(this.viewMode === mode ? '#FFFFFF' : $r('app.color.text_secondary'))
-                .backgroundColor(this.viewMode === mode ? $r('app.color.accent') : $r('app.color.bg_card'))
-                .padding({ left: 10, right: 10, top: 7, bottom: 7 }).borderRadius(15).onClick(() => this.changeViewMode(mode));
+              Text(mode).fontSize(12).fontColor(this.viewMode === mode ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
+                .backgroundColor(this.viewMode === mode ? $r('app.color.accent') : '#00000000')
+                .padding({ left: 14, right: 14, top: 7, bottom: 7 }).borderRadius(15)
+                .onClick(() => { this.changeViewMode(mode); });
             }, (mode: string) => mode);
-          }
+          }.padding(3).backgroundColor($r('app.color.bg_card')).borderRadius(18)
+          Blank()
+        }.width('100%')
+        Row() {
+          Text('‹').fontSize(24).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(-1));
+          Text(this.monthTitle()).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
+          Text('›').fontSize(24).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(1));
         }.width('100%')
         Column({ space: 7 }) {
           Text(this.viewMode === '年' ? '本年账单' : '本月实际账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
@@ -212,71 +320,67 @@ export struct StatsPage {
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
         }.width('100%').padding(15).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
         if (this.viewMode === '月') {
-        Column({ space: 6 }) {
-          Row() { ForEach(['一', '二', '三', '四', '五', '六', '日'], (name: string) => {
-            Text(name).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
-          }, (name: string) => name); }.width('100%')
-          ForEach(this.monthCells().filter((_day: number, index: number) => index % 7 === 0), (unused: number, rowIndex: number) => {
-            Row({ space: 3 }) {
-              ForEach(this.monthCells().slice(rowIndex * 7, rowIndex * 7 + 7), (day: number, col: number) => {
-                Column({ space: 2 }) {
-                  Text(day > 0 ? `${day}` : '').fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1);
-                  Text(day > 0 && this.dailyAmount(day) > 0 ? this.compact(this.dailyAmount(day)) : '').fontSize(9)
-                    .fontColor($r('app.color.accent')).maxLines(1);
-                }.layoutWeight(1).height(43).justifyContent(FlexAlign.Center)
-                  .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? $r('app.color.accent') : $r('app.color.bg_card')).border({ width: 0.5, color: '#33FFFFFF' })
-                  .opacity(day > 0 && this.dailyAmount(day) > 0 ? 0.15 : 1)
-                  .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(7)
-                  .onClick(() => { if (day > 0) this.selectedDay = day; });
-              }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}`);
-            }.width('100%')
-          }, (_day: number, row: number) => `week_${row}`)
-        }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(16)
-        Column({ space: 8 }) {
-          Text(this.selectedTitle()).fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-          if (this.dayBills().length === 0) {
-            Text('这一天没有账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
-          } else {
-            ForEach(this.dayBills(), (line: string, index: number) => {
-              Text(line).fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1);
-            }, (line: string, index: number) => `${index}_${line}`);
-          }
-          Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
-        }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
+          Column({ space: 6 }) {
+            Row() { ForEach(['一', '二', '三', '四', '五', '六', '日'], (name: string) => {
+              Text(name).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
+            }, (name: string) => name); }.width('100%')
+            ForEach(this.monthCells().filter((_day: number, index: number) => index % 7 === 0), (unused: number, rowIndex: number) => {
+              Row({ space: 3 }) {
+                ForEach(this.monthCells().slice(rowIndex * 7, rowIndex * 7 + 7), (day: number, col: number) => {
+                  Column({ space: 2 }) {
+                    Text(day > 0 ? `${day}` : '').fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1);
+                    Text(day > 0 && this.dailyAmount(day) > 0 ? this.compact(this.dailyAmount(day)) : '').fontSize(9)
+                      .fontColor($r('app.color.accent')).maxLines(1);
+                  }.layoutWeight(1).height(43).justifyContent(FlexAlign.Center)
+                    .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? $r('app.color.accent') : $r('app.color.bg_card')).border({ width: 0.5, color: '#33FFFFFF' })
+                    .opacity(day > 0 && this.dailyAmount(day) > 0 ? 0.15 : 1)
+                    .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(7)
+                    .onClick(() => { if (day > 0) this.selectedDay = day; });
+                }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}`);
+              }.width('100%')
+            }, (_day: number, row: number) => `week_${row}`)
+          }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(16)
+          Column({ space: 8 }) {
+            Text(this.selectedTitle()).fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
+            if (this.dayBills().length === 0) {
+              Text('这一天没有账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
+            } else {
+              ForEach(this.dayBills(), (line: string, index: number) => {
+                Text(line).fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1);
+              }, (line: string, index: number) => `${index}_${line}`);
+            }
+            Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
+          }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
         }
-        Text(this.viewMode === '年' ? '分类占比（按活跃订阅年成本）' : '分类占比（按活跃订阅月均成本）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
-        Stack({ alignContent: Alignment.Center }) {
-          Canvas(this.categoryCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onAreaChange((_o: Area, nw: Area) => { const w = Number(nw.width); if (w > 60 && Math.abs(w - this.catCanvasWidth) > 4) { this.catCanvasWidth = w; this.drawCategory(); } })
-            .onReady(() => this.drawCategory());
-          Text(this.money(this.categoryTotal())).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-        }.width('100%').height(170)
-        ForEach(this.categories(), (name: string, index: number) => {
-          Row({ space: 8 }) {
-            Text('●').fontColor(this.palette[index % this.palette.length]).maxLines(1);
-            Text(name).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
-            Text(`${this.money(this.categoryCost(name))}  ${this.categoryTotal() > 0 ? (this.categoryCost(name) / this.categoryTotal() * 100).toFixed(1) : '0.0'}%`)
-              .fontColor($r('app.color.text_secondary')).maxLines(1);
-          }.onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; })
-        }, (name: string) => name)
-        Text('未来 12 个月待付').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-        Canvas(this.trendCanvas).width('100%').height(170).backgroundColor($r('app.color.bg_card')).borderRadius(16).onAreaChange((_o: Area, nw: Area) => { const w = Number(nw.width); if (w > 60 && Math.abs(w - this.canvasWidth) > 4) { this.canvasWidth = w; this.drawBars(); } })
-          .onReady(() => this.drawBars())
-          .onClick((event: ClickEvent) => { const w = this.canvasWidth > 60 ? this.canvasWidth : 360; const step = (w - 16) / 12; const index = Math.max(0, Math.min(11, Math.floor((event.x - 8) / step))); this.selectedBar = index; })
-        Row() { ForEach(this.futureMonths(), (date: LocalDateLite, index: number) => {
-          Text(`${date.month}月`).fontSize(9).fontColor($r('app.color.text_secondary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
-        }, (date: LocalDateLite, index: number) => `${date.year}_${date.month}`); }.width('100%')
-        Text(`${this.futureMonths()[this.selectedBar].month}月 待付 ${this.money(this.barAmount(this.selectedBar))}`)
-          .fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1)
-        Text(this.viewMode === '年' ? '花费排行（每年）' : '花费排行（每月）').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
-        ForEach(this.rankedSubs(), (sub: SubscriptionItem, index: number) => {
-          Row({ space: 8 }) {
-            Text(`${index + 1}.`).fontColor($r('app.color.text_secondary')).maxLines(1);
-            Text(sub.name).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
-            Text(`${this.money(this.rankCost(sub))}  ${this.monthlyAvg() > 0 ? (this.rankCost(sub) / this.monthlyAvg() * 100).toFixed(1) : '0.0'}%`)
-              .fontColor($r('app.color.text_secondary')).maxLines(1);
-          }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10).onClick(() => this.openEdit(sub.id));
-        }, (sub: SubscriptionItem) => `${sub.id}`)
-      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 18, right: 18 }).backgroundColor($r('app.color.bg_page'))
+
+        // ───── 分类占比（厚圆环 + 圆心总额 + 双列图例）─────
+        Column({ space: 10 }) {
+          Column({ space: 3 }) {
+            Text('分类占比').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
+            Text(this.viewMode === '年' ? '★ 仅显示本年有消费的分类，无消费则不展示（按年成本）' : '★ 仅显示本月有消费的分类，无消费则不展示（按月均成本）')
+              .fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(1);
+          }.width('100%').alignItems(HorizontalAlign.Start)
+          Canvas(this.categoryCanvas)
+            .width('100%').height((this.ringOuter + 18) * 2)
+            .onAreaChange((_o: Area, nw: Area) => {
+              const w = Number(nw.width);
+              if (w > 60 && Math.abs(w - this.catCanvasWidth) > 4) { this.catCanvasWidth = w; this.drawCategory(); }
+            })
+            .onReady(() => this.drawCategory())
+            .onClick((event: ClickEvent) => { this.handleRingTap(event.x, event.y); })
+          Row({ space: 12 }) {
+            Column({ space: 6 }) {
+              ForEach(this.legendLeft(), (name: string) => { this.legendItem(name); }, (name: string) => `l_${name}`)
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            Column({ space: 6 }) {
+              ForEach(this.legendRight(), (name: string) => { this.legendItem(name); }, (name: string) => `r_${name}`)
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          }.width('100%').alignItems(VerticalAlign.Top)
+          if (this.rankList().length === 0) {
+            Text('还没有消费记录').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
+          }
+        }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
+      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 120, left: 18, right: 18 }).backgroundColor($r('app.color.bg_page'))
     }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

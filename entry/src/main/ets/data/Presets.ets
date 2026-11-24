@@ -7,7 +7,7 @@ export const PRESET_APPS: PresetApp[] = [
   { key: 'google_ai_pro', name: 'Google AI Pro', category: 'AI', color: '#4285F4', short: 'G' },
   { key: 'chatgpt_plus', name: 'ChatGPT Plus', category: 'AI', color: '#10A37F', short: 'C' },
   { key: 'dsh_token', name: 'DSH Token', category: 'AI', color: '#4F46E5', short: 'D' },
-  { key: 'liuyun_music', name: '流云音盒子', category: '音乐', color: '#0EA5E9', short: '流' },
+  { key: 'liuyun_music', name: '流云音盒', category: '音乐', color: '#0EA5E9', short: '流' },
   { key: 'qq_music', name: 'QQ音乐', category: '音乐', color: '#31C27C', short: 'Q' },
   { key: 'netease_music', name: '网易云音乐', category: '音乐', color: '#C20C0C', short: '网' },
   { key: 'huawei_music', name: '华为音乐', category: '音乐', color: '#CF0A2C', short: '华' },
@@ -26,7 +26,6 @@ export const PRESET_APPS: PresetApp[] = [
   { key: 'naruto', name: '火影忍者', category: '游戏', color: '#FF6B00', short: '火' },
   { key: 'brawl_stars', name: '荒野乱斗', category: '游戏', color: '#F7B52C', short: '荒' },
   { key: 'bubei', name: '不背单词会员', category: '学习', color: '#FF6B6B', short: '不' },
-  { key: 'any_wordbook', name: '任意词书', category: '学习', color: '#6366F1', short: '任' },
   { key: '12306', name: '铁路12306', category: '旅游/出行', color: '#2C68B0', short: '铁' },
   { key: 'didi', name: '滴滴', category: '旅游/出行', color: '#FF7F41', short: '滴' },
   { key: 'ctrip', name: '携程旅行', category: '旅游/出行', color: '#287DFA', short: '携' }
