@@ -20,9 +20,13 @@ export class DatabaseHelper {
       name: 'subnook.db',
       securityLevel: relationalStore.SecurityLevel.S1
     };
-    // getRdbStore 只有 2 参数（Promise）或 3 参数（第 3 个是 AsyncCallback）
-    // 版本号不能当构造参数传，要拿到 store 后单独赋值
-    const rdb = await relationalStore.getRdbStore(context, config);
+    // 🔴 关键（2026-11-24 真机发现）：传 UIAbilityContext 时 RDB 会落到「模块级」目录
+    // (`.../com.subnook.harmony/entry/rdb/subnook.db`)，传 ApplicationContext 才落到应用级
+    // (`.../com.subnook.harmony/rdb/subnook.db`)。之前不同入口传的 context 不一样，
+    // 导致同一个 App 出现两个数据库、数据分裂（首页/小组件看到的订阅不一样，还容易"丢数据"）。
+    // 现在统一用 ApplicationContext，保证全 App 只有一个库。
+    const appContext: common.Context = context.getApplicationContext();
+    const rdb = await relationalStore.getRdbStore(appContext, config);
     // 关键：鸿蒙 SQLite 默认关闭外键约束，必须显式开启
     await rdb.executeSql('PRAGMA foreign_keys = ON;');
     // 关键：主应用 + 卡片进程同时访问，必须 WAL 模式

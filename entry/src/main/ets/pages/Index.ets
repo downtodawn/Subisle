@@ -132,8 +132,9 @@ struct Index {
                 .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 })
                 .onClick(() => { this.categoryFilter = ''; });
             }
-            Text(`排序：${this.sortLabel()} ▾`).fontSize(12).fontColor($r('app.color.text_on_accent'))
+            Text(`排序：${this.sortLabel()} ▾`).fontSize(12).fontColor($r('app.color.text_primary'))
               .backgroundColor($r('app.color.bg_card')).borderRadius(18)
+              .border({ width: 1, color: $r('app.color.bg_chip') })
               .padding({ left: 12, right: 12, top: 8, bottom: 8 })
               .bindMenu([
                 { value: '按扣款日最近', action: () => { this.setSort('NEXT_DATE'); } },
@@ -157,7 +158,7 @@ struct Index {
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
           }
           Blank().height(74);
-        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 100 }).backgroundColor($r('app.color.bg_page'));
+        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 150 }).backgroundColor($r('app.color.bg_page'));
       }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
       }
       TabContent() {

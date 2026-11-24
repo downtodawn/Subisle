@@ -917,3 +917,31 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - P2-2 毛玻璃（待定）
 - 统计页未逐项点验
 - 分类芯片「购物」被裁（可横向滚动），是否改成两行待用户定
+
+## 2026-11-24 22:43-23:02 真机调试（P0-7 相关）+ 🔴 发现「双数据库」根因
+
+### 🔴 重大发现：App 之前有两个数据库
+- 传 `UIAbilityContext` 建的 RDB 落在**模块级**目录：`.../com.subnook.harmony/entry/rdb/subnook.db`
+- 传 `ApplicationContext` 才落在**应用级**目录：`.../com.subnook.harmony/rdb/subnook.db`
+- 之前页面传 UIAbilityContext、后台/小组件传 ApplicationContext → **同一个 App 两个库**：
+  - 模块级库：用户旧数据（流云音乐 US$40）
+  - 应用级库：用户新加的 3 条（哔哩哔哩/山姆会员商店/DSH Token）
+  - 结果：首页昨天显示 3 条、今天显示 1 条旧数据；也解释了 08:28「强杀丢数据」的诡异现象（不是丢，是读了另一个库）
+
+### 修复
+- `DatabaseHelper.getStore()` 统一改用 `context.getApplicationContext()` → 全 App 只用一个库
+- 真机复验：装新包后首页显示用户的 3 条订阅（哔哩哔哩 20 USD / 山姆 300 CNY / DSH Token），一致 ✅
+
+### 本轮其它修复（浅色主题下暴露的 2 个 UI bug）
+1. 「排序：xxx ▾」按钮在浅色主题下白字压白底完全看不见 → 改主文字色 + `bg_chip` 细边框
+2. 订阅卡片多时最后一张被底部悬浮导航压住、操作行点不到 → 首页底部 padding 100 → 150
+
+### P0-7 备注→日历 验收结论
+- 用户授权日历权限后，新增带备注的订阅保存成功，**系统日历事件创建成功**（DB 里 `calendarEventId=756`）
+- 事件描述由 `CalendarSyncService.makeEvent()` 生成：`备注 + 换行 + 金额：X Y`（代码已核对）
+- **未完成**：日历 App 里逐字看描述（年视图/周条点击坐标极难命中，耗 10 分钟未果）→ 留给用户自己瞄一眼
+- 测试订阅已从 DB 删除；但系统日历里可能残留一条「日历验证 账单日」（12月24日），需用户手动删
+
+### 收尾
+- `power-shell setmode 600` 已恢复（性能模式关闭）
+- 新 HAP 归档 `03_安装包\当前\`
