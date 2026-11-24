@@ -59,6 +59,7 @@ struct Index {
   }
   /** 排序名称（给按钮显示用，用户要看得出当前是什么排序） */
   private sortLabel(): string {
+    if (this.sortOrder === 'MANUAL') return '自定义';
     if (this.sortOrder === 'AMOUNT') return '金额高→低';
     if (this.sortOrder === 'NAME') return '名称';
     return '扣款日最近';
@@ -66,6 +67,7 @@ struct Index {
   private sortedItems(items: SubscriptionItem[]): SubscriptionItem[] {
     const result = [...items];
     result.sort((a: SubscriptionItem, b: SubscriptionItem) => {
+      if (this.sortOrder === 'MANUAL') return a.sortIndex - b.sortIndex;
       if (this.sortOrder === 'AMOUNT') return b.amount - a.amount;
       if (this.sortOrder === 'NAME') return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
       return a.nextBillingDay - b.nextBillingDay;
@@ -95,6 +97,19 @@ struct Index {
   private async confirmPaid(id: number): Promise<void> {
     await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id); await this.store.reloadAll();
   }
+  /** 自定义排序：与相邻项交换 sortIndex 并写库 */
+  private async moveItem(id: number, delta: number): Promise<void> {
+    const list = this.sortedItems(this.visibleItems());
+    const index = list.findIndex((item: SubscriptionItem) => item.id === id);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= list.length) return;
+    const current = list[index]; const other = list[target];
+    const tmp = current.sortIndex; current.sortIndex = other.sortIndex; other.sortIndex = tmp;
+    await SubscriptionDao.update(this.context(), current);
+    await SubscriptionDao.update(this.context(), other);
+    await this.store.reloadAll();
+  }
+
   private async persistCurrency(value: string): Promise<void> {
     this.store.displayCurrency = value;
     if (this.settings === null) this.settings = await SettingsManager.create(this.context());
@@ -139,7 +154,8 @@ struct Index {
               .bindMenu([
                 { value: '按扣款日最近', action: () => { this.setSort('NEXT_DATE'); } },
                 { value: '按金额从高到低', action: () => { this.setSort('AMOUNT'); } },
-                { value: '按名称', action: () => { this.setSort('NAME'); } }
+                { value: '按名称', action: () => { this.setSort('NAME'); } },
+                { value: '自定义顺序（可上下移动）', action: () => { this.setSort('MANUAL'); } }
               ]);
           }.width('100%').justifyContent(FlexAlign.Start)
           if (!this.store.loaded) {
@@ -153,8 +169,11 @@ struct Index {
           } else {
             ForEach(this.sortedItems(this.visibleItems()), (item: SubscriptionItem) => {
               SubscriptionCard({ item: item, displayCurrency: this.store.displayCurrency,
+                manualMode: this.sortOrder === 'MANUAL',
                 onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
-                onConfirmPaid: (id: number) => { this.confirmPaid(id); } });
+                onConfirmPaid: (id: number) => { this.confirmPaid(id); },
+                onMoveUp: (id: number) => { this.moveItem(id, -1); },
+                onMoveDown: (id: number) => { this.moveItem(id, 1); } });
             }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
           }
           Blank().height(74);

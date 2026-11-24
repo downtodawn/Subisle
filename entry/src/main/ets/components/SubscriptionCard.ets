@@ -14,6 +14,10 @@ export struct SubscriptionCard {
   @Param onOpen: (id: number) => void = (_id: number) => {};
   @Param onDelete: (id: number) => void = (_id: number) => {};
   @Param onConfirmPaid: (id: number) => void = (_id: number) => {};
+  /** 自定义排序模式：操作行里显示 上移 / 下移 */
+  @Param manualMode: boolean = false;
+  @Param onMoveUp: (id: number) => void = (_id: number) => {};
+  @Param onMoveDown: (id: number) => void = (_id: number) => {};
   @Local showActions: boolean = false;
 
   /** 外币且与显示币种不同时，折算成显示币种的大致金额文本；同币种返回空串 */
@@ -47,6 +51,12 @@ export struct SubscriptionCard {
       if (this.showActions) {
         Row({ space: 6 }) {
           // P0-3：删掉「跳过本期」「撤销付款」（用户看不懂且点了没反应），只保留 已付款 / 编辑 / 删除
+          if (this.manualMode) {
+            Button('↑ 上移').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_chip'))
+              .onClick(() => { this.onMoveUp(this.item.id); });
+            Button('↓ 下移').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_chip'))
+              .onClick(() => { this.onMoveDown(this.item.id); });
+          }
           if (!this.item.autoRenew) Button('已付款').fontSize(11).fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => { this.showActions = false; this.onConfirmPaid(this.item.id); });
           Button('编辑').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_chip')).onClick(() => { this.showActions = false; this.onOpen(this.item.id); });
           Button('删除').fontSize(11).fontColor($r('app.color.accent_danger')).backgroundColor($r('app.color.danger_bg')).onClick(() => {

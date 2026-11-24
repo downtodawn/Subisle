@@ -1,10 +1,14 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
-import { SubscriptionDao, SubscriptionItem, CycleUnit } from '../data/dao/SubscriptionDao';
+import { SubscriptionDao, SubscriptionItem, CycleUnit, InstallmentMethod } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 import { RatesManager } from '../data/RatesManager';
 import { SettingsManager } from '../data/SettingsManager';
+import { Installments } from '../domain/Installments';
+import { TopUpDao } from '../data/dao/TopUpDao';
+import { TopUpItem } from '../data/models/TopUpItem';
+import { formatAmount } from '../data/Currencies';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { SubIcon } from '../components/SubIcon';
@@ -45,6 +49,22 @@ struct EditPage {
   @Local loaded: boolean = false;
   /** 全局显示币种（P0-4：外币时在金额下方标出与人民币的换算参考） */
   @Local displayCurrency: string = 'CNY';
+  // ── 类型：订阅 / 分期 ──
+  @Local kind: string = 'SUBSCRIPTION';
+  @Local instPrincipalText: string = '';
+  @Local instTermsText: string = '12';
+  @Local instRateText: string = '0';
+  @Local instFirstText: string = '';
+  @Local instMethod: string = 'INTEREST_FREE';
+  /** 首期金额提示（由本金/期数/利率算出） */
+  @Local instPreview: string = '';
+  // ── 自定义卡片颜色 ──
+  @Local cardColor: string = '';
+  private colorSwatches: string[] = ['#0F9D8A', '#4F46E5', '#DB2777', '#EA580C', '#2563EB', '#16A34A', '#CA8A04', '#0EA5E9', '#7C3AED', '#DC2626', '#475569', '#0F766E'];
+  // ── 预付余额（充值记录） ──
+  @Local balanceValue: number = 0;
+  @Local topUps: TopUpItem[] = [];
+  @Local topUpText: string = '';
   /** 用户选的扣款日（epochDay），0 表示未选（用默认推算） */
   @Local nextBillingEpoch: number = 0;
   private item: SubscriptionItem = new SubscriptionItem();
@@ -57,6 +77,76 @@ struct EditPage {
     if (this.editId > 0) this.loadItem();
     else this.loaded = true;
     this.loadDisplayCurrency();
+    this.loadExtras();
+  }
+
+  /** 读取分期字段 / 卡片颜色 / 余额与充值记录 */
+  private async loadExtras(): Promise<void> {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    try {
+      const found = this.editId > 0 ? await SubscriptionDao.get(context, this.editId) : null;
+      if (found !== null) {
+        this.kind = found.kind;
+        this.cardColor = found.color === -1 ? '' : `#${(found.color >>> 0).toString(16).slice(-6).toUpperCase()}`;
+        this.balanceValue = found.balance;
+        if (found.isInstallment) {
+          this.instPrincipalText = Number.isInteger(found.instPrincipal) ? `${found.instPrincipal}` : found.instPrincipal.toFixed(2);
+          this.instTermsText = `${found.instTerms}`;
+          this.instRateText = `${found.instRate}`;
+          this.instMethod = found.instMethod;
+          this.instFirstText = found.instFirstAmount === null ? '' : `${found.instFirstAmount}`;
+        }
+        this.topUps = await TopUpDao.getForSubscription(context, found.id);
+      }
+    } catch (error) {
+      console.error('读取扩展字段失败:', JSON.stringify(error));
+    }
+  }
+
+  /** 分期首期金额/总额预览 */
+  private refreshInstPreview(): void {
+    const principal = Math.max(0, Number(this.instPrincipalText) || 0);
+    const terms = Math.max(1, Math.floor(Number(this.instTermsText) || 1));
+    const rate = Math.max(0, Number(this.instRateText) || 0);
+    if (principal <= 0) { this.instPreview = ''; return; }
+    const first = this.instFirstText.trim().length > 0 ? Number(this.instFirstText) || 0 : null;
+    const parts = Installments.parts(principal, terms, rate, this.instMethod as InstallmentMethod, 1, 'MONTH', 2, first);
+    if (parts.length === 0) { this.instPreview = ''; return; }
+    const per = parts[0].payment;
+    const total = parts.reduce((sum: number, part) => sum + part.payment, 0);
+    this.instPreview = `${terms} 期 · 每期约 ${formatAmount(per, this.currency)} · 合计 ${formatAmount(total, this.currency)}`;
+  }
+
+  private async addTopUp(): Promise<void> {
+    const amount = Math.max(0, Number(this.topUpText) || 0);
+    if (amount <= 0 || this.editId <= 0) return;
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const item = new TopUpItem();
+    item.subscriptionId = this.editId; item.day = LocalDateLite.today().toEpochDay();
+    item.amount = amount; item.currency = this.currency; item.recordedAt = Date.now();
+    await TopUpDao.insert(context, item);
+    const sub = await SubscriptionDao.get(context, this.editId);
+    if (sub !== null) {
+      sub.balance = sub.balance + amount;
+      await SubscriptionDao.update(context, sub);
+      this.balanceValue = sub.balance;
+    }
+    this.topUps = await TopUpDao.getForSubscription(context, this.editId);
+    this.topUpText = '';
+    await AppStore.getInstance().reloadAll();
+  }
+
+  private async removeTopUp(item: TopUpItem): Promise<void> {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    await TopUpDao.deleteById(context, item.id);
+    const sub = await SubscriptionDao.get(context, this.editId);
+    if (sub !== null) {
+      sub.balance = Math.max(0, sub.balance - item.amount);
+      await SubscriptionDao.update(context, sub);
+      this.balanceValue = sub.balance;
+    }
+    this.topUps = await TopUpDao.getForSubscription(context, this.editId);
+    await AppStore.getInstance().reloadAll();
   }
 
   private async loadDisplayCurrency(): Promise<void> {
@@ -148,7 +238,32 @@ struct EditPage {
     if (this.name.trim().length === 0) return;
     const today = LocalDateLite.today();
     const count = Math.max(1, Number(this.cycleCountText) || 1);
-    this.item.name = this.name.trim(); this.item.amount = Math.min(1000000, Math.max(0, Number(this.amountText) || 0));
+    this.item.name = this.name.trim();
+    this.item.amount = Math.min(1000000, Math.max(0, Number(this.amountText) || 0));
+    this.item.kind = this.kind === 'INSTALLMENT' ? 'INSTALLMENT' : 'SUBSCRIPTION';
+    if (this.cardColor.length > 0) this.item.color = Number.parseInt(this.cardColor.replace('#', ''), 16) | 0xFF000000;
+    if (this.item.kind === 'INSTALLMENT') {
+      const principal = Math.max(0, Number(this.instPrincipalText) || 0);
+      const terms = Math.max(1, Math.min(360, Math.floor(Number(this.instTermsText) || 1)));
+      const rate = Math.max(0, Number(this.instRateText) || 0);
+      const first = this.instFirstText.trim().length > 0 ? (Number(this.instFirstText) || 0) : null;
+      const parts = Installments.parts(principal, terms, rate, this.instMethod as InstallmentMethod, 1, 'MONTH', 2, first);
+      this.item.instPrincipal = principal;
+      this.item.instTerms = terms;
+      this.item.instRate = rate;
+      this.item.instMethod = this.instMethod as InstallmentMethod;
+      this.item.instFirstAmount = first;
+      this.item.instStartDay = LocalDateLite.today().toEpochDay();
+      this.item.instTermOffset = 0;
+      this.item.instPaidBefore = 0;
+      this.item.instPrincipalBefore = 0;
+      this.item.instPaidOffDay = null;
+      this.item.balance = 0;
+      this.item.cycleCount = 1; this.item.cycleUnit = 'MONTH';
+      // 首期今天入账，下一期往后推一个月
+      this.item.nextBillingDay = LocalDateLite.today().plusMonthsWithAnchor(1, LocalDateLite.today().day).toEpochDay();
+      if (parts.length > 0) this.item.amount = parts[0].payment;
+    }
     this.item.iconType = this.presetKey.length > 0 ? 'PRESET' : 'TEXT';
     this.item.iconValue = this.iconValue.length > 0 ? this.iconValue : this.name.trim().substring(0, 1).toUpperCase();
     this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
@@ -163,7 +278,7 @@ struct EditPage {
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
     this.item.remindDaysBefore = Math.min(30, Math.max(0, Number(this.remindDaysText) || 0));
     this.item.syncToCalendar = this.syncToCalendar;
-    this.item.iconType = this.iconType; this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
+    this.item.iconType = this.iconType; this.item.note = this.note; this.item.active = true;
     try {
       try {
         if (this.item.syncToCalendar) {
@@ -242,8 +357,50 @@ struct EditPage {
               SubIcon({ name: this.name, value: this.iconValue, iconType: this.iconType, color: this.iconColor })
               Text('更换图标').fontSize(14).fontColor($r('app.color.accent')).padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(8).onClick(() => { this.iconTextInput = this.iconValue.length > 0 ? this.iconValue : this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = true; })
             }.width('100%')
+            this.sectionTitle('类型')
+            Row({ space: 8 }) {
+              ForEach([{ v: 'SUBSCRIPTION', l: '订阅' }, { v: 'INSTALLMENT', l: '分期' }], (opt: Record<string, string>) => {
+                Text(opt.l).fontSize(13).maxLines(1)
+                  .fontColor(this.kind === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary'))
+                  .backgroundColor(this.kind === opt.v ? $r('app.color.accent') : $r('app.color.bg_card'))
+                  .borderRadius(18).padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                  .onClick(() => { this.kind = opt.v; this.refreshInstPreview(); });
+              }, (opt: Record<string, string>) => opt.v)
+              Text(this.kind === 'INSTALLMENT' ? '按总本金 + 期数分摊' : '按周期扣费').fontSize(11)
+                .fontColor($r('app.color.text_secondary')).maxLines(1)
+            }.width('100%').justifyContent(FlexAlign.Start)
             this.sectionTitle('名称')
             TextInput({ text: this.name, placeholder: '例如：音乐会员' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.name = value; })
+            if (this.kind === 'INSTALLMENT') {
+              this.sectionTitle('分期信息')
+              Row({ space: 8 }) {
+                TextInput({ text: this.instPrincipalText, placeholder: '总本金' }).type(InputType.Number)
+                  .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1)
+                  .onChange((v: string) => { this.instPrincipalText = v; this.refreshInstPreview(); })
+                TextInput({ text: this.instTermsText, placeholder: '期数' }).type(InputType.Number)
+                  .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(90)
+                  .onChange((v: string) => { this.instTermsText = v; this.refreshInstPreview(); })
+                TextInput({ text: this.instRateText, placeholder: '年利率%' }).type(InputType.Number)
+                  .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(100)
+                  .onChange((v: string) => { this.instRateText = v; this.refreshInstPreview(); })
+              }.width('100%')
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach([{ v: 'INTEREST_FREE', l: '免息' }, { v: 'EQUAL_PAYMENT', l: '等额本息' }, { v: 'EQUAL_PRINCIPAL', l: '等额本金' }, { v: 'FEE', l: '手续费' }],
+                  (opt: Record<string, string>) => {
+                    Text(opt.l).fontSize(12).maxLines(1)
+                      .fontColor(this.instMethod === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary'))
+                      .backgroundColor(this.instMethod === opt.v ? $r('app.color.accent') : $r('app.color.bg_card'))
+                      .borderRadius(16).padding({ left: 12, right: 12, top: 7, bottom: 7 }).margin({ right: 6, top: 4 })
+                      .onClick(() => { this.instMethod = opt.v; this.refreshInstPreview(); });
+                  }, (opt: Record<string, string>) => opt.v)
+              }.width('100%').margin({ top: 4 })
+              TextInput({ text: this.instFirstText, placeholder: '首期金额（可选，留空则按均摊）' }).type(InputType.Number)
+                .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%')
+                .onChange((v: string) => { this.instFirstText = v; this.refreshInstPreview(); })
+              if (this.instPreview.length > 0) {
+                Text(this.instPreview).fontSize(12).fontColor($r('app.color.accent')).width('100%').maxLines(2).textAlign(TextAlign.Start);
+              }
+            }
             this.sectionTitle('金额与币种')
             TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.amountText = value; })
             Flex({ wrap: FlexWrap.Wrap }) {
@@ -259,6 +416,18 @@ struct EditPage {
             Row({ space: 8 }) {
               TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })
               ForEach(['DAY','WEEK','MONTH','YEAR'], (u: string) => { Text(u === 'DAY' ? '天' : (u === 'WEEK' ? '周' : (u === 'MONTH' ? '月' : '年'))).fontSize(13).fontColor(this.cycleUnit === u ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.cycleUnit === u ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6 }).maxLines(1).onClick(() => { this.cycleUnit = u as CycleUnit; }); }, (u: string) => u)
+            }.width('100%').justifyContent(FlexAlign.Start)
+            this.sectionTitle('卡片颜色')
+            Row({ space: 8 }) {
+              ForEach(this.colorSwatches, (color: string) => {
+                Stack() {
+                  if (this.cardColor === color) {
+                    Text('✓').fontSize(14).fontColor('#FFFFFF')
+                  }
+                }.width(30).height(30).borderRadius(15).backgroundColor(color)
+                  .border({ width: this.cardColor === color ? 2 : 0, color: '#FFFFFF' })
+                  .onClick(() => { this.cardColor = this.cardColor === color ? '' : color; })
+              }, (color: string) => color)
             }.width('100%').justifyContent(FlexAlign.Start)
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Start }) {
@@ -297,6 +466,34 @@ struct EditPage {
               Text('提前天数').fontColor($r('app.color.text_primary')).maxLines(1)
               TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.remindDaysText = value; })
             }.width('100%').justifyContent(FlexAlign.Start)
+            if (this.editId > 0 && this.kind === 'SUBSCRIPTION') {
+              this.sectionTitle('预付余额')
+              Row({ space: 8 }) {
+                Column({ space: 3 }) {
+                  Text(`当前余额 ${formatAmount(this.balanceValue, this.currency)}`).fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+                  Text('预充的钱会先记在余额里，到期自动抵扣').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+                }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              }.width('100%').padding(12).backgroundColor($r('app.color.bg_card')).borderRadius(12)
+              Row({ space: 8 }) {
+                TextInput({ text: this.topUpText, placeholder: '充值金额' }).type(InputType.Number)
+                  .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1)
+                  .onChange((v: string) => { this.topUpText = v; })
+                Button('充值').fontSize(13).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent'))
+                  .onClick(() => { this.addTopUp(); })
+              }.width('100%')
+              if (this.topUps.length > 0) {
+                Column({ space: 6 }) {
+                  ForEach(this.topUps.slice(0, 5), (item: TopUpItem) => {
+                    Row({ space: 8 }) {
+                      Text(`${LocalDateLite.fromEpochDay(item.day).toIsoString()}`).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1)
+                      Text(formatAmount(item.amount, item.currency)).fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1)
+                      Text('删除').fontSize(11).fontColor($r('app.color.accent_danger')).maxLines(1)
+                        .onClick(() => { this.removeTopUp(item); })
+                    }.width('100%')
+                  }, (item: TopUpItem) => `${item.id}`)
+                }.width('100%').padding(12).backgroundColor($r('app.color.bg_card')).borderRadius(12).alignItems(HorizontalAlign.Start)
+              }
+            }
             this.sectionTitle('备注')
             Column() {
               Row() {
