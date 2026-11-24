@@ -70,7 +70,7 @@ struct EditPage {
 
   /** P0-4：所选币种与显示币种不同时，给出「1 外币 ≈ X 人民币」参考（2 位小数） */
   private currencyHint(): string {
-    if (this.currency === this.displayCurrency) return '';
+    if (this.currency === 'CNY') return '';
     const rates = RatesManager.getInstance().current;
     const value = rates.convert(1, this.currency, 'CNY');
     if (!Number.isFinite(value) || value <= 0) return '';
@@ -316,9 +316,12 @@ struct EditPage {
               Text('选择图标').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1)
               Text('关闭').fontColor($r('app.color.accent')).onClick(() => { this.iconPickerOpen = false; })
             }
-            Row({ space: 10 }) {
+            // 4 个 tab 等宽平分一行（真机 1280 宽时原来第 4 个「相册」会被裁掉）
+            Row() {
               ForEach(['品牌图标', '设计图标', '文字图像', '相册'], (tab: string, index: number) => {
-                Text(tab).fontColor(this.iconTab === index ? $r('app.color.accent') : $r('app.color.text_secondary')).padding(8).onClick(() => { this.iconTab = index; })
+                Text(tab).fontSize(13).maxLines(1).textAlign(TextAlign.Center).layoutWeight(1)
+                  .fontColor(this.iconTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
+                  .padding({ top: 8, bottom: 8 }).onClick(() => { this.iconTab = index; })
               }, (tab: string) => tab)
             }.width('100%')
             if (this.iconTab === 0) {

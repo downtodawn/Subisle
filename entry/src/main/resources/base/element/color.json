@@ -39,6 +39,10 @@
     {
       "name": "danger_bg",
       "value": "#FEE2E2"
+    },
+    {
+      "name": "bg_chip",
+      "value": "#F1F2F5"
     }
   ]
 }

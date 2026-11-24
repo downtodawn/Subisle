@@ -48,7 +48,7 @@ export struct SubscriptionCard {
         Row({ space: 6 }) {
           // P0-3：删掉「跳过本期」「撤销付款」（用户看不懂且点了没反应），只保留 已付款 / 编辑 / 删除
           if (!this.item.autoRenew) Button('已付款').fontSize(11).fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => { this.showActions = false; this.onConfirmPaid(this.item.id); });
-          Button('编辑').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = false; this.onOpen(this.item.id); });
+          Button('编辑').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_chip')).onClick(() => { this.showActions = false; this.onOpen(this.item.id); });
           Button('删除').fontSize(11).fontColor($r('app.color.accent_danger')).backgroundColor($r('app.color.danger_bg')).onClick(() => {
             // P1-3：删除文案彩蛋（取消 / 确认各一句），确认后进「最近删除」
             AlertDialog.show({

@@ -1,14 +1,48 @@
 {
   "color": [
-    { "name": "start_window_background", "value": "#0D0D0F" },
-    { "name": "text_primary", "value": "#F5F5F7" },
-    { "name": "text_secondary", "value": "#8E8E93" },
-    { "name": "bg_page", "value": "#0D0D0F" },
-    { "name": "bg_card", "value": "#1C1C1E" },
-    { "name": "accent", "value": "#818CF8" },
-    { "name": "text_on_accent", "value": "#0D0D0F" },
-    { "name": "accent_info", "value": "#60A5FA" },
-    { "name": "accent_danger", "value": "#F87171" },
-    { "name": "danger_bg", "value": "#3A1D1D" }
+    {
+      "name": "start_window_background",
+      "value": "#0D0D0F"
+    },
+    {
+      "name": "text_primary",
+      "value": "#F5F5F7"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#8E8E93"
+    },
+    {
+      "name": "bg_page",
+      "value": "#0D0D0F"
+    },
+    {
+      "name": "bg_card",
+      "value": "#1C1C1E"
+    },
+    {
+      "name": "accent",
+      "value": "#818CF8"
+    },
+    {
+      "name": "text_on_accent",
+      "value": "#0D0D0F"
+    },
+    {
+      "name": "accent_info",
+      "value": "#60A5FA"
+    },
+    {
+      "name": "accent_danger",
+      "value": "#F87171"
+    },
+    {
+      "name": "danger_bg",
+      "value": "#3A1D1D"
+    },
+    {
+      "name": "bg_chip",
+      "value": "#2C2C2E"
+    }
   ]
 }

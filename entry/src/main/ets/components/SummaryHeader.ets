@@ -32,14 +32,15 @@ export struct SummaryHeader {
   }
   private color(item: SubscriptionItem): string { return `#${(item.color >>> 0).toString(16).slice(-6)}`; }
   private future30(): number {
-    const today = LocalDateLite.today(); const end = today.plusDays(29); const rates = this.rates();
-    return this.items.reduce((sum: number, item: SubscriptionItem) => sum + rates.convert(Billing.upcomingCost(item, today, end), item.currency, 'CNY'), 0);
+    // 含「今天 +30 天」这一档：下次扣款正好 30 天后时也要算进来
+    const today = LocalDateLite.today(); const end = today.plusDays(30); const rates = this.rates();
+    return this.items.reduce((sum: number, item: SubscriptionItem) => sum + rates.convert(Billing.upcomingCost(item, today, end), item.currency, this.currency), 0);
   }
   private yearly(): number {
     const today = LocalDateLite.today(); const end = today.plusDays(364); const rates = this.rates();
     return this.items.reduce((sum: number, item: SubscriptionItem) => {
       const cost = item.isInstallment ? Billing.upcomingCost(item, today, end) : Billing.periodCost(item, 'YEAR');
-      return sum + rates.convert(cost, item.currency, 'CNY');
+      return sum + rates.convert(cost, item.currency, this.currency);
     }, 0);
   }
   private installmentCount(): number { return this.items.filter((item: SubscriptionItem) => item.isInstallment).length; }
@@ -81,11 +82,11 @@ export struct SummaryHeader {
       Row({ space: 5 }) {
         Column({ space: 3 }) {
           Text('未来30天').fontSize(10).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
-          Text(formatAmount(this.future30(), 'CNY')).fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
+          Text(formatAmount(this.future30(), this.currency)).fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
         }.layoutWeight(1).alignItems(HorizontalAlign.Start);
         Column({ space: 3 }) {
           Text('全年预计').fontSize(10).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
-          Text(formatAmount(this.yearly(), 'CNY')).fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
+          Text(formatAmount(this.yearly(), this.currency)).fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
         }.layoutWeight(1).alignItems(HorizontalAlign.Start);
         Column({ space: 3 }) {
           Text('订阅数').fontSize(10).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
