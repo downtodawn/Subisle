@@ -879,3 +879,13 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 ### 待用户回来
 - 插线 → checkpoint → 装机 → 按 `待真机验证清单.md`（11 项）验收
 - P1-1 官方图标素材二选一（A 给素材 / B 保持文字图标）
+
+## 2026-11-24 19:00 自动任务
+· 时段：空闲（半价）· 设备：**无**（hdc list targets 空）
+· 完成（都只动代码/文档，未装机）：
+  1. 补齐「垃圾桶隔离」遗漏面：统计页 `activeSubs`、批量提醒页、`Scheduler` 系统调度、桌面小组件 `EntryFormAbility`、`RenewalProcessor` 续费/提醒 全部排除 `deletedAt>0`
+  2. 设置页币种跟随首页变化（`@Monitor('store.displayCurrency')`），修掉切换币种后设置页选中态不同步
+  3. 相册图标路径加 `file://` 前缀（Image 加载沙箱文件更稳）
+  4. 交接速查同步：新增能力清单 / 待决策（官方图标素材、毛玻璃）/ 「真机验证固定流程」一节
+· 编译：✅ 三次全部 BUILD SUCCESSFUL；所有改动文件 `\uFFFD` = 0
+· 遗留：等用户回来插线 → checkpoint → 装机 → 按 `待真机验证清单.md` 11 项验收 → 收尾 setmode 600
