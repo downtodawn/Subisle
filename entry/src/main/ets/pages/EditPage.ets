@@ -418,7 +418,8 @@ struct EditPage {
               ForEach(['DAY','WEEK','MONTH','YEAR'], (u: string) => { Text(u === 'DAY' ? '天' : (u === 'WEEK' ? '周' : (u === 'MONTH' ? '月' : '年'))).fontSize(13).fontColor(this.cycleUnit === u ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.cycleUnit === u ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6 }).maxLines(1).onClick(() => { this.cycleUnit = u as CycleUnit; }); }, (u: string) => u)
             }.width('100%').justifyContent(FlexAlign.Start)
             this.sectionTitle('卡片颜色')
-            Row({ space: 8 }) {
+            // 12 个色块自动换行（一行放不下会裁掉最后一个）
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.colorSwatches, (color: string) => {
                 Stack() {
                   if (this.cardColor === color) {
@@ -426,9 +427,10 @@ struct EditPage {
                   }
                 }.width(30).height(30).borderRadius(15).backgroundColor(color)
                   .border({ width: this.cardColor === color ? 2 : 0, color: '#FFFFFF' })
+                  .margin({ right: 8, bottom: 8 })
                   .onClick(() => { this.cardColor = this.cardColor === color ? '' : color; })
               }, (color: string) => color)
-            }.width('100%').justifyContent(FlexAlign.Start)
+            }.width('100%')
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Start }) {
               ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','旅游/出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)

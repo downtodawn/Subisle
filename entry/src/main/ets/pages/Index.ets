@@ -56,6 +56,21 @@ struct Index {
   private async setSort(next: SortOrder): Promise<void> {
     this.sortOrder = next;
     if (this.settings !== null) await this.settings.setSort(next, next !== 'AMOUNT');
+    // 第一次切到「自定义」：按当前显示顺序把 sortIndex 归一化成 0..n-1，
+    // 否则所有订阅 sortIndex 都是 0，上移/下移交换后没有任何变化
+    if (next === 'MANUAL') await this.normalizeSortIndex();
+  }
+
+  private async normalizeSortIndex(): Promise<void> {
+    const list = this.visibleItems();
+    list.sort((a: SubscriptionItem, b: SubscriptionItem) => a.sortIndex - b.sortIndex);
+    let changed = false;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].sortIndex !== i) { list[i].sortIndex = i; changed = true; }
+    }
+    if (!changed) return;
+    for (const item of list) await SubscriptionDao.update(this.context(), item);
+    await this.store.reloadAll();
   }
   /** 排序名称（给按钮显示用，用户要看得出当前是什么排序） */
   private sortLabel(): string {
