@@ -19,7 +19,7 @@ import { AppStore } from '../state/AppStore';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 
-const PRESET_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行'];
+const PRESET_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '出行'];
 const PRESET_EMOJIS: string[] = ['🎵','🎬','🎮','📚','☁️','🛒','💬','⚽','🍜','✈️','🏠','💊','📱','💻','🎧','📺','🎨','📷','🔧','🚗','💳','💰','🎁','☕','🍔','🏋️','🎓','📰','🌍','🔒','⚡','💡','🎯','🎭','🎸','🥁','🎹','🎤','📦','🛡️'];
 
 @Entry
@@ -176,7 +176,7 @@ struct EditPage {
       this.item = found;
       this.name = found.name; this.amountText = Number.isInteger(found.amount) ? `${found.amount}` : found.amount.toFixed(2); this.currency = found.currency; this.iconType = found.iconType;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
-      this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
+      this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
       this.payMethod = ['微信', '支付宝', '银行卡', 'Google Play', '其他'].includes(found.payMethod) ? found.payMethod : '其他';
       this.iconValue = found.iconValue; this.iconColor = `#${(found.color >>> 0).toString(16).slice(2)}`;
       this.presetKey = found.presetKey === null ? '' : found.presetKey;
@@ -446,7 +446,7 @@ struct EditPage {
             }.width('100%')
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Start }) {
-              ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','旅游/出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
+              ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
             }.width('100%')
             this.sectionTitle('付款方式')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {

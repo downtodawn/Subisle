@@ -189,7 +189,7 @@ struct Index {
                 onConfirmPaid: (id: number) => { this.confirmPaid(id); },
                 onMoveUp: (id: number) => { this.moveItem(id, -1); },
                 onMoveDown: (id: number) => { this.moveItem(id, 1); } });
-            }, (item: SubscriptionItem) => `${item.id}_${item.nextBillingDay}`);
+            }, (item: SubscriptionItem) => `${this.store.reloadTick}_${item.id}_${item.nextBillingDay}`);
           }
           Blank().height(74);
         }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 150 });
