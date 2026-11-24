@@ -847,3 +847,35 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 ### 遗留
 - 手机连上后：先 `wal_checkpoint` → install → 启动 → dump 确认仍 2 条数据 → 按清单验收 → **收尾 setmode 600 + timeout -r**
 - 汇率若仍失败 = 网络不可达，等 P1 换国内源
+
+## 2026-11-24 18:37-19:00 夜间批次二：P1 全部 + P2-1 改完（仍停在真机验证前）
+· 设备：仍无（不装机、不截图）
+· 编译：✅ 5 次全部 BUILD SUCCESSFUL
+
+### P1-1 品牌图标分类单元
+- 图标选择器「品牌图标」tab 增加分类芯片条（全部 + 8 个预设分类），按分类过滤；搜索与分类可叠加
+- ⚠️「官方静态图标」需 25 张 PNG 素材（已向用户要，方案 A 给素材 / 方案 B 保持文字图标）
+
+### P1-2 自定义订阅 + 相册选图
+- `SubIcon` 支持 `iconType='IMAGE'`，渲染 `Image`（方形裁切）
+- 编辑页图标选择器新增「相册」tab：`photoAccessHelper.PhotoViewPicker` 选图 → `fileIo` 复制进 `filesDir/icons/`（相册 URI 会过期，必须落地）→ 存路径；支持「改用文字图标」回退
+
+### P1-3 最近删除垃圾桶（重点）
+- DB: DB_VERSION 8→9 + `deletedAt` 列 + 迁移；DAO 新增 softDelete/restore/getDeleted/purge/purgeAll/purgeExpired
+- 首页删除改软删除，同时清系统日历事件并清空 calendarEventId（恢复时重建）
+- 删除确认彩蛋 Toast（取消/确认各一句）；恢复时 AlertDialog 提示（只弹一次）
+- 新增 `pages/TrashPage.ets`（列表/剩余天数/恢复/永久删除/一键清空）+ main_pages 注册
+- 设置页「最近删除」入口；EntryAbility.onCreate 清理超 30 天记录
+
+### P1-4 设置页分组重排
+- 三组圆角卡片：币种与汇率 / 提醒与日历 / 外观与数据，每组灰色小标题；提醒时间改为同行右对齐
+
+### P1-5 深色配色按钱迹参考
+- dark color.json：bg_page #0D0D0F、bg_card #1C1C1E、text_primary #F5F5F7、text_secondary #8E8E93、accent #818CF8、danger_bg #3A1D1D
+
+### P2-1 导出/导入改用文件选择器
+- `BackupManager.exportPicked/importPicked`（`picker.DocumentViewPicker` save/select），文件落到用户选的位置，不再困在沙箱；设置页按钮改为「导出备份文件 / 从文件导入备份」
+
+### 待用户回来
+- 插线 → checkpoint → 装机 → 按 `待真机验证清单.md`（11 项）验收
+- P1-1 官方图标素材二选一（A 给素材 / B 保持文字图标）
