@@ -158,7 +158,7 @@ struct EditPage {
         Text('取消').fontSize(15).fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back())
         Text(this.editId > 0 ? '编辑订阅' : '新增订阅').fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1).layoutWeight(1).textAlign(TextAlign.Center)
         Text('保存').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.save())
-      }.width('100%').padding({ top: 12, bottom: 10 })
+      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 10 })
       if (!this.loaded) {
         Text('正在读取订阅…').fontColor($r('app.color.text_secondary')).maxLines(1)
       } else {
