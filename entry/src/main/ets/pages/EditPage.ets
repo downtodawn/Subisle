@@ -253,7 +253,10 @@ struct EditPage {
   }
 
   private async save(): Promise<void> {
-    if (this.name.trim().length === 0) return;
+    if (this.name.trim().length === 0) {
+      promptAction.showToast({ message: '请先填写订阅名称' });
+      return;
+    }
     const today = LocalDateLite.today();
     const count = Math.max(1, Number(this.cycleCountText) || 1);
     this.item.name = this.name.trim();

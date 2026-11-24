@@ -3,6 +3,7 @@ import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { common } from '@kit.AbilityKit';
 import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
+import { SettingsManager } from '../data/SettingsManager';
 
 /** 提供续费通知与系统托管的到期提醒。 */
 export class NotificationService {
@@ -26,14 +27,26 @@ export class NotificationService {
       await NotificationService.cancel(sub.id);
       return;
     }
-    const due: LocalDateLite = LocalDateLite.fromEpochDay(sub.nextBillingDay);
-    const trigger: Date = new Date(due.year, due.month - 1, due.day, 9, 0, 0);
+    // 提前 N 天 + 用户设置的时间（原来写死 9:00 且忽略提前天数）
+    let hour: number = 9;
+    let minute: number = 0;
+    try {
+      const manager = await SettingsManager.create(context);
+      const settings = await manager.get();
+      hour = Math.min(23, Math.max(0, settings.notifyHour));
+      minute = Math.min(59, Math.max(0, settings.notifyMinute));
+    } catch (settingsError) {
+      console.error('读取提醒时间失败:', JSON.stringify(settingsError));
+    }
+    const ahead: number = Math.min(30, Math.max(0, sub.remindDaysBefore));
+    const due: LocalDateLite = LocalDateLite.fromEpochDay(sub.nextBillingDay).plusDays(-ahead);
+    const trigger: Date = new Date(due.year, due.month - 1, due.day, hour, minute, 0);
     if (trigger.getTime() <= Date.now()) return;
     try {
       await notificationManager.requestEnableNotification(context);
       const req: reminderAgentManager.ReminderRequestCalendar = {
         reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
-        dateTime: { year: due.year, month: due.month, day: due.day, hour: 9, minute: 0 },
+        dateTime: { year: due.year, month: due.month, day: due.day, hour: hour, minute: minute },
         title: '订阅即将续费',
         content: `${sub.name} 即将扣款`
       };

@@ -1083,3 +1083,12 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 遗留（需设备解锁后验证）：
 - 上述 6 项的行为验证
 - 选服务页「标签随滚动高亮」等用户裁决（A 换 Tabs / B 保持点标签 / C 深挖）
+
+## 2026-11-25 03:00-03:15 自动任务（设备锁屏 → 只做代码级修复）
+时段：空闲；设备：有（锁屏，未截图）
+本轮又修 4 个缺陷（编译通过 + 已装最新 HAP）：
+1. **提醒时间设置不生效**：`NotificationService.schedule` 原来写死 9:00 → 现在读 SettingsManager 的 notifyHour/notifyMinute
+2. **提前天数被忽略**：提醒原来在扣款日当天触发 → 现在按 `remindDaysBefore` 提前 N 天（due.plusDays(-N)）
+3. **确认已付款后不重排提醒**：扣款日已后推，Index.confirmPaid 补 `Scheduler.schedule()`
+4. **名称为空点保存没反应**：改为 Toast 提示「请先填写订阅名称」
+遗留（待解锁验证）：以上 4 项 + 上一批 6 项的行为验证；选服务页标签高亮等用户裁决

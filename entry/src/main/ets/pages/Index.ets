@@ -116,7 +116,11 @@ struct Index {
     await this.store.reloadAll();
   }
   private async confirmPaid(id: number): Promise<void> {
-    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id); await this.store.reloadAll();
+    await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id);
+    // 付款后扣款日已往后推，提醒也要跟着重排
+    try { await Scheduler.schedule(this.context()); }
+    catch (notifyError) { console.error('付款后重排提醒失败:', JSON.stringify(notifyError)); }
+    await this.store.reloadAll();
   }
   /** 自定义排序：与相邻项交换 sortIndex 并写库 */
   private async moveItem(id: number, delta: number): Promise<void> {
