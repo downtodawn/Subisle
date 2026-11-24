@@ -1099,3 +1099,11 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 2. **数据库层幂等兜底**：新增 `CREATE UNIQUE INDEX idx_payments_sub_day ON payments(subscriptionId, billingDay)`（建索引失败时先删重复再重试，全程 try/catch 不影响启动）
    注：真机锁屏时 App 起不来，索引代码尚未被执行验证；等解锁后会随启动自动建
 遗留：以上 2 项 + 之前 10 项的行为验证；选服务页标签高亮待裁决
+
+## 2026-11-25 06:00-06:10 自动任务（设备锁屏 → 代码级修复）
+时段：空闲；设备：有（锁屏，App 起不来）
+**修掉一个功能性坑：预付余额永远抵扣不了**
+- `Balance.usesBalance()` 要求 `payMethod === 'BALANCE'`，但编辑页支付方式只有「微信/支付宝/银行卡/Google Play/其他」，根本选不到 → 充值记录只累加、从不抵扣
+- 修复：编辑页支付方式新增「余额抵扣」，保存时映射为 `BALANCE`，读回时反向显示「余额抵扣」；备份白名单同步加 `BALANCE`
+- 顺带复核：Billing 账期推算（anchorDay 月末 31 号）、Installments 分摊、Balance.forecast 抵扣循环、Rates 换算 —— 逻辑无问题
+遗留：待解锁验证（含新增「余额抵扣」选项）

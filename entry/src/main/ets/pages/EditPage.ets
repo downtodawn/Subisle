@@ -193,7 +193,8 @@ struct EditPage {
       this.name = found.name; this.amountText = Number.isInteger(found.amount) ? `${found.amount}` : found.amount.toFixed(2); this.currency = found.currency; this.iconType = found.iconType;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
       this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
-      this.payMethod = ['微信', '支付宝', '银行卡', 'Google Play', '其他'].includes(found.payMethod) ? found.payMethod : '其他';
+      this.payMethod = found.payMethod === 'BALANCE' ? '余额抵扣'
+        : (['微信', '支付宝', '银行卡', 'Google Play', '余额抵扣', '其他'].includes(found.payMethod) ? found.payMethod : '其他');
       this.iconValue = found.iconValue; this.iconColor = `#${(found.color >>> 0).toString(16).slice(2)}`;
       this.presetKey = found.presetKey === null ? '' : found.presetKey;
       this.autoRenew = found.autoRenew; this.remindEnabled = found.remindEnabled;
@@ -293,7 +294,9 @@ struct EditPage {
       ? LocalDateLite.fromEpochDay(this.nextBillingEpoch)
       : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : this.shiftDate(today, count, this.cycleUnit));
     this.item.nextBillingDay = next.toEpochDay();
-    this.item.category = this.category; this.item.payMethod = this.payMethod;
+    this.item.category = this.category;
+    // 「余额抵扣」在库里用 BALANCE 表示（Balance.usesBalance 依赖它）
+    this.item.payMethod = this.payMethod === '余额抵扣' ? 'BALANCE' : this.payMethod;
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
     this.item.remindDaysBefore = Math.min(30, Math.max(0, Number(this.remindDaysText) || 0));
     this.item.syncToCalendar = this.syncToCalendar;
@@ -457,7 +460,7 @@ struct EditPage {
             }.width('100%')
             this.sectionTitle('付款方式')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-              ForEach(['微信','支付宝','银行卡','Google Play','其他'], (pm: string) => { Text(pm).fontSize(13).fontColor(this.payMethod === pm ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.payMethod === pm ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.payMethod = pm; }); }, (pm: string) => pm)
+              ForEach(['微信','支付宝','银行卡','Google Play','余额抵扣','其他'], (pm: string) => { Text(pm).fontSize(13).fontColor(this.payMethod === pm ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.payMethod === pm ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.payMethod = pm; }); }, (pm: string) => pm)
             }.width('100%')
             this.sectionTitle('下次扣款')
             Text(this.effectiveNextDate().toIsoString() + '  ▸')
