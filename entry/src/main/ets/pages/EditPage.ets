@@ -200,7 +200,8 @@ struct EditPage {
       fs.copyFileSync(srcFile.fd, destFile.fd);
       fs.closeSync(srcFile);
       fs.closeSync(destFile);
-      this.iconValue = dest;
+      // ArkUI 的 Image 加载沙箱文件需要 file:// 前缀（纯绝对路径在部分版本上会显示空白）
+      this.iconValue = 'file://' + dest;
       this.iconType = 'IMAGE';
       this.presetKey = '';
       this.iconPickerOpen = false;
