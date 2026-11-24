@@ -6,6 +6,7 @@ import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
 import { RatesManager } from '../data/RatesManager';
 import { SettingsManager } from '../data/SettingsManager';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
+import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { AppStore } from '../state/AppStore';
@@ -117,9 +118,22 @@ struct EditPage {
   @Builder
   private presetTile(preset: PresetApp) {
     Column({ space: 4 }) {
-      Text(preset.short).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(48).height(48).textAlign(TextAlign.Center).borderRadius(12).backgroundColor(preset.color)
+      if (hasPresetIcon(preset.key)) {
+        Image(presetIcon(preset.key)).width(48).height(48).borderRadius(12).objectFit(ImageFit.Cover)
+      } else {
+        Text(preset.short).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(48).height(48).textAlign(TextAlign.Center).borderRadius(12).backgroundColor(preset.color)
+      }
       Text(preset.name).fontSize(10).fontColor($r('app.color.text_primary')).maxLines(2).width(70).textAlign(TextAlign.Center)
-    }.width('25%').padding({ top: 6, bottom: 6 }).onClick(() => { this.name = preset.name; this.category = preset.category; this.iconColor = preset.color; this.iconValue = preset.short; this.presetKey = preset.key; this.iconPickerOpen = false; })
+    }.width('25%').padding({ top: 6, bottom: 6 }).onClick(() => {
+      this.name = preset.name;
+      this.category = preset.category;
+      this.iconColor = preset.color;
+      this.presetKey = preset.key;
+      // 有官方图就用 PRESET 图标，否则退回首字文字图标
+      if (hasPresetIcon(preset.key)) { this.iconType = 'PRESET'; this.iconValue = preset.key; }
+      else { this.iconType = 'TEXT'; this.iconValue = preset.short; }
+      this.iconPickerOpen = false;
+    });
   }
 
   /** 计算当前应显示的扣款日（优先用户选的，否则按周期推算） */
