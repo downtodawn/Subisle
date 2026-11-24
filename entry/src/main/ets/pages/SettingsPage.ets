@@ -124,6 +124,11 @@ export struct SettingsPage {
     }
   }
 
+  @Builder private groupTitle(title: string) {
+    Text(title).fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_secondary'))
+      .width('100%').textAlign(TextAlign.Start).padding({ left: 4, top: 4 }).maxLines(1)
+  }
+
   private async saveTime(): Promise<void> {
     if (this.manager !== null) await this.manager.setNotifyTime(Number(this.hourText) || 0, Number(this.minuteText) || 0);
   }
@@ -142,60 +147,96 @@ export struct SettingsPage {
   }
   build() {
     Scroll() {
-    Column({ space: 14 }) {
+    Column({ space: 12 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
-      Text('显示币种').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-      Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.name} (${currencyInfo.code})`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
-      Text('提醒时间（24 小时制）').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-      Column({ space: 4 }) {
-        Text('提醒批量管理').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
-        Text('批量修改多个订阅的提醒设置').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1)
-      }.width('100%').padding(12).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.bg_card')).borderRadius(10)
-        .onClick(() => router.pushUrl({ url: 'pages/ReminderBatchPage' }))
-      Row({ space: 8 }) {
-        TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.hourText = v; this.saveTime(); })
-        Text(':').fontColor($r('app.color.text_primary')).maxLines(1)
-        TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(80).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
-      }.width('100%').justifyContent(FlexAlign.Start)
-      Text('提醒').fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
-      Button(this.calendarTestLoading ? '正在测试日历同步…' : '测试日历同步').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
-      Row({ space: 8 }) {
-        Text('系统通知权限').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
-        Text(this.notificationEnabled ? '已开启' : '未开启').fontColor(this.notificationEnabled ? '#16A34A' : '#B91C1C').maxLines(1)
-        if (!this.notificationEnabled) Button('去开启').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => this.enableNotifications())
-      }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10).onClick(() => this.enableNotifications())
-      Text('汇率更新').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-      Row() {
-        Text(this.rateTimeText()).fontSize(13).fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1)
-        Button(this.rateLoading ? '更新中…' : '立即更新汇率').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).enabled(!this.rateLoading).onClick(() => this.refreshRates())
-      }.width('100%').padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(10)
-      // P0-4：当前参考汇率（对人民币，1 外币 = X CNY，2 位小数）
-      Column({ space: 6 }) {
-        Text('当前参考汇率（对人民币）').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
-        ForEach(this.rateRows(), (line: string) => {
-          Text(line).fontSize(13).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
-        }, (line: string) => line)
-      }.width('100%').padding(12).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.bg_card')).borderRadius(10)
-      Text('主题').fontColor($r('app.color.text_primary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
-      Flex({ wrap: FlexWrap.Wrap }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontSize(13).fontColor(this.theme === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_card')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }.width('100%')
-      // P1-3：最近删除入口
-      Column({ space: 4 }) {
-        Text('最近删除').fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1);
-        Text('删除的订单保留 30 天，可随时恢复').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
-      }.width('100%').padding(12).alignItems(HorizontalAlign.Start).backgroundColor($r('app.color.bg_card')).borderRadius(10)
-        .onClick(() => router.pushUrl({ url: 'pages/TrashPage' }))
-      Button('导出 JSON 备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
-      TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%').onChange((value: string) => { this.importPath = value; })
-      Button('从路径导入备份').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
-      Button('清空订阅数据').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => {
-        AlertDialog.show({
-          title: '清空所有订阅数据',
-          message: '此操作会删除全部订阅，且不可恢复。建议先导出 JSON 备份。',
-          autoCancel: true,
-          primaryButton: { value: '取消', action: () => {} },
-          secondaryButton: { value: '确认清空', fontColor: '#DC2626', action: () => { this.clearData(); } }
-        });
-      })
+
+      // ───── 分组一：币种与汇率（P1-4 设置页分组重排）─────
+      this.groupTitle('币种与汇率')
+      Column({ space: 10 }) {
+        Text('显示币种（与首页共用）').fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1).width('100%').textAlign(TextAlign.Start)
+        Flex({ wrap: FlexWrap.Wrap }) { ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => { Text(`${currencyInfo.name} (${currencyInfo.code})`).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_page')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveCurrency(currencyInfo.code); }); }, (currencyInfo: CurrencyInfo) => currencyInfo.code) }.width('100%')
+        Divider().color($r('app.color.bg_page'))
+        Row() {
+          Column({ space: 3 }) {
+            Text('汇率').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text(this.rateTimeText()).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Button(this.rateLoading ? '更新中…' : '立即更新').fontSize(13).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).enabled(!this.rateLoading).onClick(() => this.refreshRates())
+        }.width('100%')
+        Column({ space: 5 }) {
+          Text('当前参考汇率（对人民币）').fontSize(11).fontColor($r('app.color.text_secondary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
+          ForEach(this.rateRows(), (line: string) => {
+            Text(line).fontSize(12).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
+          }, (line: string) => line)
+        }.width('100%').alignItems(HorizontalAlign.Start)
+      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
+
+      // ───── 分组二：提醒与日历 ─────
+      this.groupTitle('提醒与日历')
+      Column({ space: 10 }) {
+        Row({ space: 8 }) {
+          Text('提醒时间').fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+          TextInput({ text: this.hourText, placeholder: '时' }).type(InputType.Number).fontSize(14).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).width(64).onChange((v: string) => { this.hourText = v; this.saveTime(); })
+          Text(':').fontColor($r('app.color.text_primary')).maxLines(1)
+          TextInput({ text: this.minuteText, placeholder: '分' }).type(InputType.Number).fontSize(14).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).width(64).onChange((v: string) => { this.minuteText = v; this.saveTime(); })
+        }.width('100%')
+        Divider().color($r('app.color.bg_page'))
+        Row() {
+          Column({ space: 3 }) {
+            Text('提醒批量管理').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('一次性修改多个订阅的提醒设置').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
+        }.width('100%').onClick(() => router.pushUrl({ url: 'pages/ReminderBatchPage' }))
+        Divider().color($r('app.color.bg_page'))
+        Row({ space: 8 }) {
+          Column({ space: 3 }) {
+            Text('系统通知权限').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text(this.notificationEnabled ? '已开启，提醒可以正常弹出' : '未开启，到点不会提醒').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Text(this.notificationEnabled ? '已开启' : '去开启').fontSize(13).fontColor(this.notificationEnabled ? '#16A34A' : $r('app.color.text_on_accent'))
+            .backgroundColor(this.notificationEnabled ? $r('app.color.bg_page') : $r('app.color.accent'))
+            .padding({ left: 12, right: 12, top: 7, bottom: 7 }).borderRadius(14).maxLines(1)
+            .onClick(() => this.enableNotifications())
+        }.width('100%')
+        Divider().color($r('app.color.bg_page'))
+        Row() {
+          Column({ space: 3 }) {
+            Text('测试日历同步').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('检查是否能写入系统日历').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Button(this.calendarTestLoading ? '测试中…' : '测试').fontSize(13).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
+        }.width('100%')
+      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
+
+      // ───── 分组三：外观与数据 ─────
+      this.groupTitle('外观与数据')
+      Column({ space: 10 }) {
+        Text('主题').fontSize(14).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
+        Flex({ wrap: FlexWrap.Wrap }) { ForEach([{v:'SYSTEM',l:'跟随系统'},{v:'LIGHT',l:'浅色'},{v:'DARK',l:'深色'}], (opt: Record<string, string>) => { Text(opt.l).fontSize(13).fontColor(this.theme === opt.v ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.theme === opt.v ? $r('app.color.accent') : $r('app.color.bg_page')).padding({ left: 12, right: 12, top: 9, bottom: 9 }).borderRadius(18).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.saveTheme(opt.v); }); }, (opt: Record<string, string>) => opt.v) }.width('100%')
+        Divider().color($r('app.color.bg_page'))
+        Row() {
+          Column({ space: 3 }) {
+            Text('最近删除').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('删除的订单保留 30 天，可随时恢复').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
+        }.width('100%').onClick(() => router.pushUrl({ url: 'pages/TrashPage' }))
+        Divider().color($r('app.color.bg_page'))
+        Button('导出 JSON 备份').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).width('100%').onClick(() => this.backup())
+        TextInput({ text: this.importPath, placeholder: '备份 JSON 文件路径' }).fontSize(13).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).width('100%').onChange((value: string) => { this.importPath = value; })
+        Button('从路径导入备份').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).width('100%').onClick(() => this.importBackup())
+        Button('清空订阅数据').fontSize(14).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_danger')).width('100%').onClick(() => {
+          AlertDialog.show({
+            title: '清空所有订阅数据',
+            message: '此操作会删除全部订阅，且不可恢复。建议先导出 JSON 备份。',
+            autoCancel: true,
+            primaryButton: { value: '取消', action: () => {} },
+            secondaryButton: { value: '确认清空', fontColor: '#DC2626', action: () => { this.clearData(); } }
+          });
+        })
+      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start)
+
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
       if (this.showCalendarDiagnosis) {
         Column({ space: 12 }) {
