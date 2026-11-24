@@ -55,6 +55,18 @@
     {
       "name": "bg_grad_bottom",
       "value": "#DDF0FF"
+    },
+    {
+      "name": "glass_fill",
+      "value": "#99FFFFFF"
+    },
+    {
+      "name": "glass_stroke",
+      "value": "#B3FFFFFF"
+    },
+    {
+      "name": "glass_shadow",
+      "value": "#14000000"
     }
   ]
 }

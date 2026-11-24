@@ -210,7 +210,12 @@ struct Index {
             .layoutWeight(1).height(42).borderRadius(22).backgroundColor(this.store.navTab === index ? '#4F46E5' : '#00FFFFFF')
             .padding({ top: 12 }).onClick(() => this.switchTab(index));
         }, (name: string) => name);
-      }.width(240).height(56).padding(5).backgroundColor('#D9FFFFFF').backgroundBlurStyle(BlurStyle.Thick).borderRadius(28)
+      }.width(240).height(56).padding(5).borderRadius(28)
+        .backgroundColor(Color.Transparent)
+        .backgroundEffect({ radius: 42, saturation: 1.55, brightness: 1.0, color: $r('app.color.glass_fill') })
+        .clip(true)
+        .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+        .shadow({ radius: 26, color: $r('app.color.glass_shadow'), offsetY: 10 })
         .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%')
       .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })

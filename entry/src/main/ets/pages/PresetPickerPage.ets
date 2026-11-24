@@ -1,4 +1,5 @@
 import { router } from '@kit.ArkUI';
+import { display } from '@kit.ArkUI';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { AppStore } from '../state/AppStore';
@@ -55,9 +56,50 @@ struct PresetPickerPage {
     return section;
   }
 
+  /** 底部占位高度：留出大半屏，保证最后一个分区也能滚到顶部 */
+  private viewportGuess(): number {
+    try {
+      const d = display.getDefaultDisplaySync();
+      const screenVp: number = d.height / d.densityPixels;
+      return Math.round(screenVp * 0.60);
+    } catch (error) {
+      return 560;
+    }
+  }
+
+  // 估算行高（vp）：器格 88 / 分区标题 26 / 分区间距 14 / 自定义 banner 78
+  private readonly ROW_H: number = 88;
+  private readonly TITLE_H: number = 26;
+  private readonly SECTION_GAP: number = 14;
+  private readonly BANNER_H: number = 78;
+
+  private rowsOf(section: string): number {
+    return Math.ceil(this.listOf(section).length / 4);
+  }
+
+  private heightOf(section: string, index: number): number {
+    return this.TITLE_H + this.rowsOf(section) * this.ROW_H + (index === 0 ? this.BANNER_H : 0) + this.SECTION_GAP;
+  }
+
+  /** 按滚动偏移量算出当前应该高亮第几个分区 */
+  private syncByOffset(offset: number): void {
+    const list: string[] = this.sections();
+    let acc: number = 0;
+    let index: number = 0;
+    for (let i = 0; i < list.length; i++) {
+      const h: number = this.heightOf(list[i], i);
+      if (offset < acc + h * 0.66) { index = i; break; }
+      acc += h;
+      index = i;
+    }
+    this.syncActive(index);
+  }
+
   /** 内容滚到第几段，就把上面第几个标签点亮并居中 */
   private syncActive(index: number): void {
     if (this.jumping) return;
+    const maxIndex: number = this.sections().length - 1;
+    if (index > maxIndex) index = maxIndex;
     if (index === this.activeIndex) return;
     this.activeIndex = index;
     try { this.tabScroller.scrollToIndex(index, true, ScrollAlign.CENTER); } catch (error) { }
@@ -78,21 +120,6 @@ struct PresetPickerPage {
     router.pushUrl({ url: 'pages/EditPage', params: { presetKey: preset.key } });
   }
 
-  @Builder
-  private tabChip(title: string, index: number) {
-    Row({ space: 4 }) {
-      Text(title).fontSize(13).maxLines(1)
-        .fontColor(this.activeIndex === index ? '#FFFFFF' : $r('app.color.text_primary'))
-      Text(`${this.countOf(title)}`).fontSize(11).maxLines(1)
-        .fontColor(this.activeIndex === index ? '#E5E7FF' : $r('app.color.text_secondary'))
-    }
-    .padding({ left: 13, right: 13, top: 8, bottom: 8 })
-    .backgroundColor(this.activeIndex === index ? $r('app.color.accent') : $r('app.color.bg_card_glass'))
-    .backgroundBlurStyle(BlurStyle.Thin)
-    .borderRadius(18)
-    .margin({ right: 8 })
-    .onClick(() => { this.keyword = ''; this.jumpTo(index); })
-  }
 
   @Builder
   private presetTile(preset: PresetApp) {
@@ -131,8 +158,11 @@ struct PresetPickerPage {
           .onChange((value: string) => { this.keyword = value; this.activeIndex = 0; this.scroller.scrollToIndex(0); })
       }
       .width('100%').padding({ left: 12, right: 12 })
-      .backgroundColor($r('app.color.bg_card_glass')).backgroundBlurStyle(BlurStyle.Thin)
-      .borderRadius(14)
+      .borderRadius(14).backgroundColor(Color.Transparent)
+.backgroundEffect({ radius: 28, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+.clip(true)
+.border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 })
       .margin({ left: 18, right: 18, bottom: 10 })
 
       // 分类标签：单行横向滑动，滚动内容时自动高亮
@@ -140,8 +170,11 @@ struct PresetPickerPage {
         Scroll(this.tabScroller) {
           Row() {
             ForEach(this.tabs(), (title: string, index: number) => {
-              this.tabChip(title, index)
-            }, (title: string) => `${title}_${this.activeIndex}`)
+              CategoryChip({
+                title: title, count: this.countOf(title), active: this.activeIndex === index,
+                onTap: () => { this.keyword = ''; this.jumpTo(index); }
+              })
+            }, (title: string) => title)
           }.padding({ left: 18, right: 18 })
         }
         .scrollable(ScrollDirection.Horizontal)
@@ -150,10 +183,10 @@ struct PresetPickerPage {
       }
 
       // 内容：全部软件 + 各分类，连续往下翻
-      List({ scroller: this.scroller, space: 14 }) {
+      Scroll(this.scroller) {
+        Column() {
         ForEach(this.sections(), (section: string, index: number) => {
-          ListItem() {
-            Column({ space: 8 }) {
+          Column({ space: 8 }) {
               Row({ space: 8 }) {
                 Text(this.sectionTitle(section)).fontSize(15).fontWeight(FontWeight.Medium)
                   .fontColor($r('app.color.text_primary')).maxLines(1)
@@ -191,19 +224,54 @@ struct PresetPickerPage {
             }
             .width('100%').padding({ left: 18, right: 18 })
             .alignItems(HorizontalAlign.Start)
-          }
+            .margin({ bottom: 14 })
+            .onVisibleAreaChange([0.35, 0.36], (isVisible: boolean, currentRatio: number) => {
+              // 某分区大半进入视口 → 点亮对应标签（本机 List/Scroll 的滚动回调不触发，用可见性判断）
+              if (isVisible && currentRatio >= 0.35) this.syncActive(index);
+            })
         }, (section: string) => section)
+        // 底部撑高：保证最后一个分区也能滚到顶部，标签才会跟着亮
+        Column().width('100%').height(this.viewportGuess())
+        }.width('100%')
       }
+      .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
-      .onScrollIndex((start: number, end: number, center: number) => {
-        this.syncActive(start);
+      .onScroll((xOffset: number, yOffset: number) => {
+        // 按滚动距离算当前分区（List 的 onScrollIndex 在本机不回调，改用 Scroll）
+        this.syncByOffset(yOffset);
       })
 
     }
     .width('100%').height('100%')
     .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+  }
+}
+
+/** 分类标签（独立组件：@Param 变化才会真的重渲染，@Builder 内联在本机不刷新高亮） */
+@ComponentV2
+struct CategoryChip {
+  @Param title: string = '';
+  @Param count: number = 0;
+  @Param active: boolean = false;
+  @Event onTap: () => void = () => {};
+
+  build() {
+    Row({ space: 4 }) {
+      Text(this.title).fontSize(13).maxLines(1)
+        .fontColor(this.active ? '#FFFFFF' : $r('app.color.text_primary'))
+      Text(`${this.count}`).fontSize(11).maxLines(1)
+        .fontColor(this.active ? '#E5E7FF' : $r('app.color.text_secondary'))
+    }
+    .padding({ left: 13, right: 13, top: 8, bottom: 8 })
+    .backgroundColor(this.active ? $r('app.color.accent') : Color.Transparent)
+    .backgroundEffect(this.active ? undefined : { radius: 24, saturation: 1.45, brightness: 1.0, color: $r('app.color.glass_fill') })
+    .borderRadius(18)
+    .clip(true)
+    .border({ width: this.active ? 0 : 0.8, color: $r('app.color.glass_stroke') })
+    .margin({ right: 8 })
+    .onClick(() => this.onTap())
   }
 }

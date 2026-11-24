@@ -198,7 +198,11 @@ export struct SettingsPage {
             Text(line).fontSize(12).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)
           }, (line: string) => line)
         }.width('100%').alignItems(HorizontalAlign.Start)
-      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card_glass')).backgroundBlurStyle(BlurStyle.Thin).borderRadius(16).alignItems(HorizontalAlign.Start)
+      }.width('100%').padding(14).borderRadius(16).backgroundColor(Color.Transparent)
+.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+.clip(true)
+.border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
 
       // ───── 分组二：提醒与日历 ─────
       this.groupTitle('提醒与日历')
@@ -236,7 +240,11 @@ export struct SettingsPage {
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Button(this.calendarTestLoading ? '测试中…' : '测试').fontSize(13).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
         }.width('100%')
-      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card_glass')).backgroundBlurStyle(BlurStyle.Thin).borderRadius(16).alignItems(HorizontalAlign.Start)
+      }.width('100%').padding(14).borderRadius(16).backgroundColor(Color.Transparent)
+.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+.clip(true)
+.border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
 
       // ───── 分组三：外观与数据 ─────
       this.groupTitle('外观与数据')
@@ -272,7 +280,11 @@ export struct SettingsPage {
             secondaryButton: { value: '确认清空', fontColor: '#DC2626', action: () => { this.clearData(); } }
           });
         })
-      }.width('100%').padding(14).backgroundColor($r('app.color.bg_card_glass')).backgroundBlurStyle(BlurStyle.Thin).borderRadius(16).alignItems(HorizontalAlign.Start)
+      }.width('100%').padding(14).borderRadius(16).backgroundColor(Color.Transparent)
+.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+.clip(true)
+.border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
 
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
     }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 20, right: 20 })

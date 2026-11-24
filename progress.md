@@ -1047,3 +1047,18 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 标签高亮联动：当前用 `List.onScrollIndex(start,end,center)` 同步 activeIndex（并回滚 tabScroller 居中）
   ⚠️ 真机截图里滚动到「社交/游戏」时标签仍停在「全部」，怀疑该方法在当前结构下没回调（ForEach key 已加 activeIndex 强制重建，仍未见变化）
   → 待用户确认：手动慢慢滑动时标签是否会亮？若不会，下一版改用 ListItemGroup + onScrollVisibleContentChange 或按偏移量手算分区
+
+## 2026-11-25 01:38-01:56 毛玻璃按鸿蒙原生材质规范重做 + 真机全量回归
+### 毛玻璃（用户给的 4 条规范）
+- 全项目确认**没有任何 `.blur()`**；改用 `backgroundEffect({ radius, saturation: 1.4~1.55, brightness, color })`
+- 新增颜色资源：`glass_fill`（浅 #99FFFFFF / 深 #731C1C24）、`glass_stroke`（#B3FFFFFF / #26FFFFFF）、`glass_shadow`（#14000000 / #40000000）
+- 统一改造：底部胶囊导航（radius 42 / saturation 1.55 / 0.8 描边 / 26 阴影）、订阅卡片、统计页 4 张卡、设置页 3 组、选服务页搜索框与分类胶囊
+- 所有玻璃组件：`backgroundColor(Color.Transparent)` + `.clip(true)` + 高光描边 + 柔和阴影；底部导航仍在 `Stack` 叠层、列表 padding 留出空间；页面底层保留低饱和弥散渐变
+
+### 真机全量回归（本轮实测）
+- ✅ 编辑保存：改名/改金额后首页立即刷新（ForEach key 带 reloadTick）
+- ✅ 删除 → 垃圾桶角标（3 → 恢复后 2）→ 垃圾桶列表 → 恢复成功（DB deletedAt 归零、Toast 正常）
+- ✅ 统计页：日历红/绿、圆环大字号、图例两行、垃圾桶订单不计入
+- ✅ 选服务页：搜索 → 分类 → 自定义 → 点预设自动填充（唯品会实测填入名称/图标）
+- ⚠️ **标签随滚动高亮未生效**：4 种方案（List.onScrollIndex / List.onScroll / onDidScroll / 子组件 onVisibleAreaChange + 组件化 CategoryChip）在本机都没让 activeIndex 驱动的胶囊变色；内容滚动、分区渲染都正常
+  → 下轮建议：标签栏与内容改用系统 `Tabs`（barMode: Scrollable + 垂直内容），联动由框架保证；或用户接受"点标签跳转"（当前可用）
