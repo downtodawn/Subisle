@@ -4,6 +4,7 @@ import { SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
 import { DatabaseHelper } from '../data/DatabaseHelper';
+import { SubscriptionDao } from '../data/dao/SubscriptionDao';
 import { RenewalRuntime } from '../service/RenewalRuntime';
 import { Scheduler } from '../service/Scheduler';
 
@@ -14,6 +15,10 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
     // 启动时应用用户上次选的主题（不然重启就丢了）
     this.applySavedTheme();
+    // P1-3：清理「最近删除」里超过 30 天的记录
+    SubscriptionDao.purgeExpired(this.context).catch((err: Error) => {
+      hilog.error(DOMAIN, 'Subnook', '清理最近删除失败: %{public}s', err.message);
+    });
   }
 
   onDestroy(): void {

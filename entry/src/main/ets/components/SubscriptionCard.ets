@@ -2,6 +2,7 @@ import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { formatAmount } from '../data/Currencies';
+import { promptAction } from '@kit.ArkUI';
 import { RatesManager } from '../data/RatesManager';
 import { SubIcon } from './SubIcon';
 
@@ -49,12 +50,24 @@ export struct SubscriptionCard {
           if (!this.item.autoRenew) Button('已付款').fontSize(11).fontColor('#FFFFFF').backgroundColor('#4F46E5').onClick(() => { this.showActions = false; this.onConfirmPaid(this.item.id); });
           Button('编辑').fontSize(11).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = false; this.onOpen(this.item.id); });
           Button('删除').fontSize(11).fontColor($r('app.color.accent_danger')).backgroundColor($r('app.color.danger_bg')).onClick(() => {
+            // P1-3：删除文案彩蛋（取消 / 确认各一句），确认后进「最近删除」
             AlertDialog.show({
               title: '删除订阅',
-              message: '确定删除「' + this.item.name + '」吗？此操作不可恢复。',
+              message: '确定删除「' + this.item.name + '」吗？删除后会放到「最近删除」，30 天内可以恢复。',
               autoCancel: true,
-              primaryButton: { value: '取消', action: () => {} },
-              secondaryButton: { value: '删除', fontColor: '#DC2626', action: () => { this.showActions = false; this.onDelete(this.item.id); } }
+              primaryButton: {
+                value: '取消',
+                action: () => { promptAction.showToast({ message: '就知道你是不小心点错的' }); }
+              },
+              secondaryButton: {
+                value: '删除',
+                fontColor: '#DC2626',
+                action: () => {
+                  this.showActions = false;
+                  promptAction.showToast({ message: '虽然你删除了这份订单，但我会记在心里的（已移至最近删除）' });
+                  this.onDelete(this.item.id);
+                }
+              }
             });
           })
         }.width('100%');

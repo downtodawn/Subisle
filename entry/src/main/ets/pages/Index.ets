@@ -84,8 +84,13 @@ struct Index {
     if (item !== null && item.calendarEventId.length > 0) {
       try { await CalendarSyncService.removeBillEvent(this.context(), item.calendarEventId); }
       catch (calendarError) { console.error('删除系统日历事件失败:', JSON.stringify(calendarError)); }
+      // 事件已删掉，把 id 清空，这样从垃圾桶恢复时才会重新建事件
+      item.calendarEventId = '';
+      await SubscriptionDao.update(this.context(), item);
     }
-    await SubscriptionDao.deleteById(this.context(), id);
+    // P1-3：改成软删除 → 进「最近删除」，30 天内可恢复
+    await SubscriptionDao.softDelete(this.context(), id);
+    await this.store.reloadAll();
   }
   private async confirmPaid(id: number): Promise<void> {
     await new RenewalProcessor(new RenewalRuntime(this.context()), new RenewalRuntime(this.context())).confirmPaid(id); await this.store.reloadAll();

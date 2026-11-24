@@ -27,11 +27,11 @@ export class AppStore {
   }
 
   get activeSubs(): SubscriptionItem[] {
-    return this.subs.filter((s: SubscriptionItem) => s.active && !s.isInstallment);
+    return this.subs.filter((s: SubscriptionItem) => s.active && !s.isInstallment && s.deletedAt === 0);
   }
 
   get activeInstallments(): SubscriptionItem[] {
-    return this.subs.filter((s: SubscriptionItem) => s.active && s.isInstallment);
+    return this.subs.filter((s: SubscriptionItem) => s.active && s.isInstallment && s.deletedAt === 0);
   }
 
   /** 简易月度估算（阶段 1 用，阶段 2 会换成 Billing.ets 的精确计算） */

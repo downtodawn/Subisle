@@ -3,7 +3,7 @@ import { common } from '@kit.AbilityKit';
 
 export type TableName = 'subscriptions' | 'payments' | 'topups';
 export type TableChangeListener = (table: TableName) => void;
-const DB_VERSION: number = 8;
+const DB_VERSION: number = 9;
 
 /**
  * RDB 数据库单例：建表 + 外键 + WAL + 表变更事件派发
@@ -39,6 +39,10 @@ export class DatabaseHelper {
       if (currentVersion < 8) {
         await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'syncToCalendar', 'INTEGER NOT NULL DEFAULT 0');
         await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'calendarEventId', "TEXT NOT NULL DEFAULT ''");
+      }
+      if (currentVersion < 9) {
+        // P1-3：最近删除（软删除）字段，老数据默认 0 = 未删除，不影响任何现有订阅
+        await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'deletedAt', 'INTEGER NOT NULL DEFAULT 0');
       }
       rdb.version = DB_VERSION;
     }
@@ -113,7 +117,9 @@ export class DatabaseHelper {
       "categoryNote TEXT NOT NULL DEFAULT '', " +
       "payMethodNote TEXT NOT NULL DEFAULT '', " +
       'syncToCalendar INTEGER NOT NULL DEFAULT 0, ' +
-      "calendarEventId TEXT NOT NULL DEFAULT ''" +
+      "calendarEventId TEXT NOT NULL DEFAULT '', " +
+      // P1-3 最近删除：软删除时间戳（毫秒），0 = 未删除。30 天后自动清理由 App 启动时执行
+      'deletedAt INTEGER NOT NULL DEFAULT 0' +
       ');'
     );
 

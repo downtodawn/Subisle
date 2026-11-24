@@ -47,6 +47,8 @@ export class SubscriptionItem {
   @Trace payMethodNote: string = '';
   @Trace syncToCalendar: boolean = false;
   @Trace calendarEventId: string = '';
+  /** P1-3：软删除时间戳（毫秒），0 = 未删除；>0 表示在「最近删除」里 */
+  @Trace deletedAt: number = 0;
 
   /** 深拷贝（ArkTS 禁用 Object.assign，用显式字段复制） */
   clone(): SubscriptionItem {
@@ -89,6 +91,7 @@ export class SubscriptionItem {
     d.payMethodNote = this.payMethodNote;
     d.syncToCalendar = this.syncToCalendar;
     d.calendarEventId = this.calendarEventId;
+    d.deletedAt = this.deletedAt;
     d.categoryNote = this.categoryNote;
     return d;
   }
@@ -145,6 +148,70 @@ export class SubscriptionDao {
     return rows;
   }
 
+  /** P1-3：软删除 → 进「最近删除」，30 天后由 purgeExpired 自动清除 */
+  static async softDelete(context: common.Context, id: number): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.equalTo('id', id);
+    const bucket: relationalStore.ValuesBucket = { 'deletedAt': Date.now() };
+    const rows = await store.update(bucket, predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
+    return rows;
+  }
+
+  /** P1-3：从「最近删除」恢复到列表 */
+  static async restore(context: common.Context, id: number): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.equalTo('id', id);
+    const bucket: relationalStore.ValuesBucket = { 'deletedAt': 0, 'active': 1 };
+    const rows = await store.update(bucket, predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
+    return rows;
+  }
+
+  /** P1-3：列出「最近删除」里的订阅（按删除时间倒序） */
+  static async getDeleted(context: common.Context): Promise<SubscriptionItem[]> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.greaterThan('deletedAt', 0);
+    predicates.orderByDesc('deletedAt');
+    const resultSet = await store.query(predicates);
+    const list: SubscriptionItem[] = [];
+    try {
+      while (resultSet.goToNextRow()) list.push(SubscriptionDao.mapRow(resultSet));
+    } finally { resultSet.close(); }
+    return list;
+  }
+
+  /** P1-3：永久删除单条 */
+  static async purge(context: common.Context, id: number): Promise<number> {
+    return SubscriptionDao.deleteById(context, id);
+  }
+
+  /** P1-3：清空最近删除 */
+  static async purgeAll(context: common.Context): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.greaterThan('deletedAt', 0);
+    const rows = await store.delete(predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
+    return rows;
+  }
+
+  /** P1-3：清掉超过 30 天的最近删除（App 启动时调用） */
+  static async purgeExpired(context: common.Context, keepDays: number = 30): Promise<number> {
+    const store = await DatabaseHelper.getStore(context);
+    const deadline = Date.now() - keepDays * 24 * 60 * 60 * 1000;
+    const predicates = new relationalStore.RdbPredicates('subscriptions');
+    predicates.greaterThan('deletedAt', 0);
+    predicates.and();
+    predicates.lessThan('deletedAt', deadline);
+    const rows = await store.delete(predicates);
+    if (rows > 0) DatabaseHelper.notifyTableChanged('subscriptions');
+    return rows;
+  }
+
   private static toValuesBucket(item: SubscriptionItem, includeId: boolean): relationalStore.ValuesBucket {
     const bucket: relationalStore.ValuesBucket = {
       'name': item.name, 'iconType': item.iconType, 'iconValue': item.iconValue, 'color': item.color,
@@ -160,7 +227,8 @@ export class SubscriptionDao {
       'instTermOffset': item.instTermOffset, 'instPaidBefore': item.instPaidBefore,
       'instPrincipalBefore': item.instPrincipalBefore, 'instPaidOffDay': item.instPaidOffDay,
       'balance': item.balance, 'payMethodNote': item.payMethodNote, 'categoryNote': item.categoryNote,
-      'syncToCalendar': item.syncToCalendar ? 1 : 0, 'calendarEventId': item.calendarEventId
+      'syncToCalendar': item.syncToCalendar ? 1 : 0, 'calendarEventId': item.calendarEventId,
+      'deletedAt': item.deletedAt
     };
     if (includeId) bucket['id'] = item.id;
     return bucket;
@@ -193,6 +261,8 @@ export class SubscriptionDao {
     item.categoryNote = rs.getString(rs.getColumnIndex('categoryNote'));
     item.syncToCalendar = rs.getLong(rs.getColumnIndex('syncToCalendar')) === 1;
     item.calendarEventId = rs.getString(rs.getColumnIndex('calendarEventId'));
+    const deletedIndex = rs.getColumnIndex('deletedAt');
+    item.deletedAt = rs.isColumnNull(deletedIndex) ? 0 : rs.getLong(deletedIndex);
     return item;
   }
 }
