@@ -9,6 +9,8 @@ import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { AppStore } from '../state/AppStore';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
+import { fileIo as fs } from '@kit.CoreFileKit';
 
 const PRESET_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行'];
 const PRESET_EMOJIS: string[] = ['🎵','🎬','🎮','📚','☁️','🛒','💬','⚽','🍜','✈️','🏠','💊','📱','💻','🎧','📺','🎨','📷','🔧','🚗','💳','💰','🎁','☕','🍔','🏋️','🎓','📰','🌍','🔒','⚡','💡','🎯','🎭','🎸','🥁','🎹','🎤','📦','🛡️'];
@@ -32,6 +34,10 @@ struct EditPage {
   @Local iconTab: number = 0;
   @Local iconSearch: string = '';
   @Local iconTextInput: string = '';
+  /** P1-2：图标类型 TEXT / IMAGE（相册选图） */
+  @Local iconType: string = 'TEXT';
+  /** P1-1：品牌图标按分类单元切换，'全部' 显示全部预设 */
+  @Local presetCategory: string = '全部';
   @Local iconColor: string = '#0F766E';
   @Local iconValue: string = '';
   @Local presetKey: string = '';
@@ -75,7 +81,7 @@ struct EditPage {
       const found = await SubscriptionDao.get(this.context(), this.editId);
       if (found !== null) {
       this.item = found;
-      this.name = found.name; this.amountText = Number.isInteger(found.amount) ? `${found.amount}` : found.amount.toFixed(2); this.currency = found.currency;
+      this.name = found.name; this.amountText = Number.isInteger(found.amount) ? `${found.amount}` : found.amount.toFixed(2); this.currency = found.currency; this.iconType = found.iconType;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
       this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '旅游/出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
       this.payMethod = ['微信', '支付宝', '银行卡', 'Google Play', '其他'].includes(found.payMethod) ? found.payMethod : '其他';
@@ -142,7 +148,7 @@ struct EditPage {
     this.item.autoRenew = this.autoRenew; this.item.remindEnabled = this.remindEnabled;
     this.item.remindDaysBefore = Math.min(30, Math.max(0, Number(this.remindDaysText) || 0));
     this.item.syncToCalendar = this.syncToCalendar;
-    this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
+    this.item.iconType = this.iconType; this.item.note = this.note; this.item.active = true; this.item.kind = 'SUBSCRIPTION';
     try {
       try {
         if (this.item.syncToCalendar) {
@@ -175,6 +181,34 @@ struct EditPage {
     return new LocalDateLite(date.year + count, date.month, Math.min(date.day, LocalDateLite.daysInMonth(date.year + count, date.month)));
   }
 
+  /** P1-2：从相册选图并复制进 App 沙箱（相册 URI 可能过期，必须落成本地文件） */
+  private async pickImageFromAlbum(): Promise<void> {
+    try {
+      const picker = new photoAccessHelper.PhotoViewPicker();
+      const options = new photoAccessHelper.PhotoSelectOptions();
+      options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+      options.maxSelectNumber = 1;
+      const result = await picker.select(options);
+      if (result.photoUris.length === 0) return;
+      const uri: string = result.photoUris[0];
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const dir: string = `${context.filesDir}/icons`;
+      if (!fs.accessSync(dir)) fs.mkdirSync(dir);
+      const dest: string = `${dir}/icon_${Date.now()}.jpg`;
+      const srcFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+      const destFile = fs.openSync(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
+      fs.copyFileSync(srcFile.fd, destFile.fd);
+      fs.closeSync(srcFile);
+      fs.closeSync(destFile);
+      this.iconValue = dest;
+      this.iconType = 'IMAGE';
+      this.presetKey = '';
+      this.iconPickerOpen = false;
+    } catch (error) {
+      console.error('相册选图失败:', JSON.stringify(error));
+    }
+  }
+
   build() {
     Column({ space: 10 }) {
       Row() {
@@ -189,7 +223,7 @@ struct EditPage {
           Column({ space: 8 }) {
             this.sectionTitle('选择图标')
             Row({ space: 12 }) {
-              SubIcon({ name: this.name, value: this.iconValue, color: this.iconColor })
+              SubIcon({ name: this.name, value: this.iconValue, iconType: this.iconType, color: this.iconColor })
               Text('更换图标').fontSize(14).fontColor($r('app.color.accent')).padding(10).backgroundColor($r('app.color.bg_card')).borderRadius(8).onClick(() => { this.iconTextInput = this.iconValue.length > 0 ? this.iconValue : this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = true; })
             }.width('100%')
             this.sectionTitle('名称')
@@ -268,34 +302,38 @@ struct EditPage {
               Text('关闭').fontColor($r('app.color.accent')).onClick(() => { this.iconPickerOpen = false; })
             }
             Row({ space: 10 }) {
-              ForEach(['品牌图标', '设计图标', '文字图像'], (tab: string, index: number) => {
+              ForEach(['品牌图标', '设计图标', '文字图像', '相册'], (tab: string, index: number) => {
                 Text(tab).fontColor(this.iconTab === index ? $r('app.color.accent') : $r('app.color.text_secondary')).padding(8).onClick(() => { this.iconTab = index; })
               }, (tab: string) => tab)
             }.width('100%')
             if (this.iconTab === 0) {
               TextInput({ text: this.iconSearch, placeholder: '搜索品牌' }).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_secondary')).backgroundColor($r('app.color.bg_page')).border({ width: 1, color: $r('app.color.bg_card') }).onChange((value: string) => { this.iconSearch = value; })
+              // P1-1：分类单元（全部 / 各分类），点分类只看该分类的预设
+              Scroll() {
+                Row({ space: 6 }) {
+                  ForEach(['全部'].concat(PRESET_CATEGORIES), (category: string) => {
+                    Text(category).fontSize(12).maxLines(1)
+                      .fontColor(this.presetCategory === category ? $r('app.color.text_on_accent') : $r('app.color.text_primary'))
+                      .backgroundColor(this.presetCategory === category ? $r('app.color.accent') : $r('app.color.bg_page'))
+                      .padding({ left: 10, right: 10, top: 6, bottom: 6 }).borderRadius(14)
+                      .onClick(() => { this.presetCategory = category; })
+                  }, (category: string) => category)
+                }
+              }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
               Scroll() {
                 Column() {
-                  if (this.iconSearch.trim().length > 0) {
-                    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-                      ForEach(PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())), (preset: PresetApp) => {
-                        this.presetTile(preset)
-                      }, (preset: PresetApp) => preset.key)
-                    }.width('100%')
-                  } else {
-                    ForEach(PRESET_CATEGORIES, (groupName: string) => {
-                      Column() {
-                        Text(groupName).fontSize(12).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_secondary')).width('100%').margin({ top: 8, bottom: 4 })
-                        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-                          ForEach(PRESET_APPS.filter((preset: PresetApp) => preset.category === groupName), (preset: PresetApp) => {
-                            this.presetTile(preset)
-                          }, (preset: PresetApp) => preset.key)
-                        }.width('100%')
-                      }.width('100%')
-                    }, (groupName: string) => groupName)
-                  }
+                  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                    ForEach(PRESET_APPS.filter((preset: PresetApp) => {
+                      const hitCategory: boolean = this.presetCategory === '全部' || preset.category === this.presetCategory;
+                      const keyword: string = this.iconSearch.trim().toLowerCase();
+                      const hitKeyword: boolean = keyword.length === 0 || preset.name.toLowerCase().includes(keyword) || preset.category.toLowerCase().includes(keyword);
+                      return hitCategory && hitKeyword;
+                    }), (preset: PresetApp) => {
+                      this.presetTile(preset)
+                    }, (preset: PresetApp) => preset.key)
+                  }.width('100%')
                 if (this.iconSearch.trim().length > 0 && PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
-                  Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = false; })
+                  Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconType = 'TEXT'; this.iconPickerOpen = false; })
                 }
                 }
               }.layoutWeight(1)
@@ -304,10 +342,10 @@ struct EditPage {
                 ForEach(PRESET_EMOJIS, (emoji: string) => {
                   Text(emoji).fontSize(26).width(46).height(46).textAlign(TextAlign.Center).borderRadius(10)
                     .backgroundColor($r('app.color.bg_page')).margin({ right: 6, bottom: 6 })
-                    .onClick(() => { this.iconValue = emoji; this.iconTextInput = emoji; this.presetKey = ''; this.iconPickerOpen = false; })
+                    .onClick(() => { this.iconValue = emoji; this.iconTextInput = emoji; this.presetKey = ''; this.iconType = 'TEXT'; this.iconPickerOpen = false; })
                 }, (emoji: string) => emoji)
               }.width('100%')
-            } else {
+            } else if (this.iconTab === 2) {
               Text(this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase()).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_on_accent')).width(72).height(72).textAlign(TextAlign.Center).borderRadius(18).backgroundColor(this.iconColor).alignSelf(ItemAlign.Center)
               TextInput({ text: this.iconTextInput, placeholder: '输入 1-2 个字符' }).maxLength(2).fontSize(15)
                 .fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_secondary'))
@@ -319,7 +357,23 @@ struct EditPage {
                   Text(' ').width(34).height(34).borderRadius(17).backgroundColor(color).margin({ right: 8 }).onClick(() => { this.iconColor = color; this.iconValue = this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; })
                 }, (color: string) => color)
               }
-              Button('使用此图标').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => { this.iconValue = this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; this.iconPickerOpen = false; })
+              Button('使用此图标').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => { this.iconValue = this.iconTextInput.length > 0 ? this.iconTextInput : this.name.substring(0, 1).toUpperCase(); this.presetKey = ''; this.iconType = 'TEXT'; this.iconPickerOpen = false; })
+            } else {
+              // P1-2：自定义订阅 —— 从系统相册挑一张图做图标（不依赖设计资源）
+              Column({ space: 12 }) {
+                if (this.iconType === 'IMAGE' && this.iconValue.length > 0) {
+                  Image(this.iconValue).width(96).height(96).borderRadius(22).objectFit(ImageFit.Cover)
+                } else {
+                  Text('相册').fontSize(15).fontColor($r('app.color.text_secondary'))
+                }
+                Text('从手机相册选一张图，自动裁成正方形显示；不选则用「首字 + 纯色底」兜底。').fontSize(12)
+                  .fontColor($r('app.color.text_secondary')).maxLines(3).textAlign(TextAlign.Center)
+                Button('从相册选择').fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent')).onClick(() => { this.pickImageFromAlbum(); })
+                if (this.iconType === 'IMAGE') {
+                  Button('改用文字图标').fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page'))
+                    .onClick(() => { this.iconType = 'TEXT'; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconPickerOpen = false; })
+                }
+              }.width('100%').alignItems(HorizontalAlign.Center).padding({ top: 20 })
             }
           }.width('100%').height('88%').padding(18).backgroundColor($r('app.color.bg_card')).borderRadius(18)
         }.width('100%').height('100%').backgroundColor('#99000000').padding(14)

@@ -27,7 +27,7 @@ export struct SubscriptionCard {
   build() {
     Column({ space: 8 }) {
       Row({ space: 12 }) {
-        SubIcon({ name: this.item.name, value: this.item.iconValue, color: `#${(this.item.color >>> 0).toString(16).slice(-6)}` });
+        SubIcon({ name: this.item.name, value: this.item.iconValue, iconType: this.item.iconType, color: `#${(this.item.color >>> 0).toString(16).slice(-6)}` });
         Column({ space: 5 }) {
           Text(this.item.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
           Row({ space: 4 }) {
