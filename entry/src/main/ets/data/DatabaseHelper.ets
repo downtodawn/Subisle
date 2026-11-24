@@ -159,4 +159,29 @@ export class DatabaseHelper {
       fn(table);
     });
   }
+
+  /**
+   * 强制把 WAL 里的内容合并回主库文件（checkpoint）。
+   *
+   * 为什么必须有：华为 RDB 处于 WAL 模式时，新增/修改的数据先写在 subnook.db-wal，
+   * 只有 checkpoint 之后才落到 subnook.db。进程被强杀（force-stop / 覆盖安装 / 系统回收）
+   * 时 WAL 里的内容会被丢弃，表现为"用户刚录的数据不见了、回退到旧数据"。
+   * 2026-11-24 08:28 就发生过一次：用户录入的 dsh ¥300 + 流云音乐 US$40 全丢。
+   *
+   * 调用时机：App 退到后台（onBackground）/ 销毁（onDestroy）。
+   */
+  static async checkpoint(context: common.Context): Promise<void> {
+    try {
+      const rdb = await DatabaseHelper.getStore(context);
+      try {
+        const rs = await rdb.querySql('PRAGMA wal_checkpoint(TRUNCATE);');
+        rs.close();
+      } catch (e) {
+        // 部分版本 querySql 不接受 PRAGMA，退化用 executeSql
+        await rdb.executeSql('PRAGMA wal_checkpoint(TRUNCATE);');
+      }
+    } catch (e) {
+      // 落盘失败不影响功能，下次退到后台再试
+    }
+  }
 }

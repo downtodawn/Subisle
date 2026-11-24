@@ -769,3 +769,26 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 
 ### 待办
 - 用户重新录入 dsh ¥300/月、流云音乐 US$40/月 → 然后验证「正常退出→重开数据还在」（唯一未验证项）
+
+---
+
+## 2026-11-24 08:51–09:02 数据恢复 + WAL 丢数据根因定位与修复
+
+### 用户操作
+08:48 用户按我要求重新录入：dsh ¥300/月、流云音乐 US$40/月 → 首页 CN¥588 / 全年 CN¥7,056 / 订阅数 2 ✅
+
+### 关键定位（实测，不是推断）
+- 单拉主库 `subnook.db`（不带 WAL）读出来是**旧数据** id 12/13（Google AI Pro）；带 `subnook.db-wal` 才是新数据 id 15/16
+- 主库 24KB / mtime 08:24；WAL 61KB / mtime 08:51 → **App 从不主动 checkpoint**
+- 08:28 那次丢数据的根因 = 强杀丢弃 WAL，**「正常退出」也救不了**（onBackground 原本空实现）
+- 意外发现：shell 用户对沙箱目录不可 `touch`，但 `sqlite3` 可读写并可 `PRAGMA wal_checkpoint`（这就是装版本前的保险手段）
+
+### 代码修复（本轮唯一功能改动）
+- `data/DatabaseHelper.ets`：新增 `checkpoint(context)` → `PRAGMA wal_checkpoint(TRUNCATE)`（querySql 失败降级 executeSql）
+- `entryability/EntryAbility.ets`：`onBackground()` + `onDestroy()` 调用 checkpoint
+- 验证方法：新增临时订阅 ZZTEST → `aa force-stop` → 重启 → **ZZTEST 仍在**（修复前必丢）→ 删除 ZZTEST → 数据回到 2 条
+
+### 其他
+- 装了新版本（旧包装档 `03_安装包\历史备份\Subnook-debug-20261124-0857-装前版.hap`），装前先手动 checkpoint，装后数据完好
+- 新快照 `02_数据库快照\subnook_backup_20261124_0854.db`（2 条真实数据）
+- TODO 记录疑似 bug：首页「未来30天」新增订阅后不刷新（重启才正确）

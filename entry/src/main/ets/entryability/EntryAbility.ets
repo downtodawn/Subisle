@@ -3,6 +3,7 @@ import { window } from '@kit.ArkUI';
 import { SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
+import { DatabaseHelper } from '../data/DatabaseHelper';
 import { RenewalRuntime } from '../service/RenewalRuntime';
 import { Scheduler } from '../service/Scheduler';
 
@@ -17,6 +18,10 @@ export default class EntryAbility extends UIAbility {
 
   onDestroy(): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
+    // 进程随时可能被系统回收，销毁前把 WAL 落盘
+    DatabaseHelper.checkpoint(this.context).catch((err: Error) => {
+      hilog.error(DOMAIN, 'Subnook', 'WAL落盘失败(onDestroy): %{public}s', err.message);
+    });
   }
 
   /** 读取已保存的主题并应用 */
@@ -72,5 +77,9 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     // Ability has back to background
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
+    // 关键：退后台时把 WAL 落盘，否则强杀进程会丢用户刚录的数据（2026-11-24 事故）
+    DatabaseHelper.checkpoint(this.context).catch((err: Error) => {
+      hilog.error(DOMAIN, 'Subnook', 'WAL落盘失败(onBackground): %{public}s', err.message);
+    });
   }
 }
