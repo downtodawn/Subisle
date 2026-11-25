@@ -1276,3 +1276,14 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 3. 现在除「输入框」（为可读性保留不透明底）外，页面上的卡片/面板/弹层都是玻璃
 
 编译 BUILD SUCCESSFUL。等用户允许后再装机看观感。
+
+## 2026-11-25 23:35-23:45 毛玻璃装机 + 发现黑块问题已修 + 发现数据异常
+### 玻璃修的问题
+- 首版 GlassBackdrop 用 `Circle()` 画光斑 → Circle 默认黑色填充，渐变没盖满就露出**两块黑斑**（真机截图可见）
+- 修复：改用 `Column().borderRadius(半径).radialGradient(...)`，黑斑消失，背景变成柔和渐变 + 淡紫/淡青光晕 ✅
+
+### ⚠️ 数据库只剩 2 条（都在回收站）
+- 现状：`subscriptions` 只有 山姆会员商店(54)、DSH Token(57)，两者 deletedAt 都是 2026-11-25 22:06:24~26
+- 之前的 5 条（ChatGPT Plus / 火影忍者月卡 / 网易云音乐 / iPad分期 / 山姆活跃版）**已不在库里**
+- 怀疑：22:06 左右发生了一次「导入备份」（导入会先 DELETE 全部 subscriptions/payments/topups 再按文件重建）
+- 待用户确认；若他手上有 subnook-backup-*.json 可再导入恢复
