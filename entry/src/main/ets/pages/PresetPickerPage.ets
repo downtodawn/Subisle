@@ -231,24 +231,40 @@ struct PresetPickerPage {
 
       // 分类标签：单行横向滑动，滚动内容时自动高亮
       if (this.keyword.trim().length === 0) {
-        Scroll(this.tabScroller) {
-          Row() {
-            ForEach(this.tabs(), (title: string, index: number) => {
-              Row() {
-                CategoryChip({
-                  title: title, active: this.activeIndex === index,
-                  onTap: () => { this.keyword = ''; this.jumpTo(index); }
+        Stack({ alignContent: Alignment.Start }) {
+          Scroll(this.tabScroller) {
+            Row() {
+              ForEach(this.tabs(), (title: string, index: number) => {
+                Row() {
+                  CategoryChip({
+                    title: title, active: this.activeIndex === index,
+                    onTap: () => { this.keyword = ''; this.jumpTo(index); }
+                  })
+                }.onAreaChange((oldArea: Area, newArea: Area) => {
+                  const x: number = Number(newArea.position.x);
+                  if (!Number.isNaN(x)) this.chipX.set(index, x);
                 })
-              }.onAreaChange((oldArea: Area, newArea: Area) => {
-                const x: number = Number(newArea.position.x);
-                if (!Number.isNaN(x)) this.chipX.set(index, x);
-              })
-            }, (title: string) => title)
-          }.padding({ left: 18, right: 18 })
+              }, (title: string) => title)
+            }.padding({ left: 18, right: 18 })
+          }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .width('100%').height(46)
+
+          // 左边缘渐隐
+          Row().width(22).height(46)
+            .linearGradient({ angle: 90, colors: [[$r('app.color.edge_fade'), 0], ['#00FFFFFF', 1]] })
+            .hitTestBehavior(HitTestMode.None)
+          // 右边缘渐隐
+          Row() {
+            Blank().layoutWeight(1)
+            Row().width(22).height(46)
+              .linearGradient({ angle: 90, colors: [['#00FFFFFF', 0], [$r('app.color.edge_fade'), 1]] })
+          }
+          .width('100%').height(46)
+          .hitTestBehavior(HitTestMode.None)
         }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-        .width('100%').margin({ bottom: 10 })
+        .width('100%').height(46).margin({ bottom: 10 })
       }
 
       // 内容：全部软件 + 各分类，连续往下翻

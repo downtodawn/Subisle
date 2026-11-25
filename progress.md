@@ -1349,3 +1349,8 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
    - 拖动：Down/Move 只临时更新 `navIndicatorX`；Up/Cancel → `Math.round(x/tabW)` 求 target → `applyTab(target)` 里同时更新 navTab + capsuleW + indicator（animateTo 220ms）
 4. **统计页底部留白** 120 → 136vp
 真机验证：连拖 4 次后页面在「设置」、高亮也在「设置」；首页/统计两种宽度形态都正确；滑块饱满占满栏位 ✅
+
+## 2026-11-26 00:45 分类标签栏：保留单行横滑 + 左右边缘渐隐
+- 用 Stack 包住标签 Scroll，叠两条 22vp 宽的渐隐遮罩（`hitTestBehavior(HitTestMode.None)` 不挡触摸），颜色 `edge_fade`（浅 #E9E3FF / 深 #141024）
+- 中途踩坑：Stack 里 Scroll 没有高度会导致整行塌陷、标签看不见 → 给 Stack/Scroll/遮罩统一 `height(46)`
+- 真机确认：右端「购物」自然淡出，不再硬截断；横滑与点击跳转照常

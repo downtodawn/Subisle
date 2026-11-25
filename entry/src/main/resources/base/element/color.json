@@ -119,6 +119,10 @@
     {
       "name": "top_btn_stroke",
       "value": "#24FFFFFF"
+    },
+    {
+      "name": "edge_fade",
+      "value": "#E9E3FF"
     }
   ]
 }
