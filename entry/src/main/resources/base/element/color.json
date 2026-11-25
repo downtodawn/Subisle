@@ -83,6 +83,10 @@
     {
       "name": "glow_3",
       "value": "#1FFF9AD5"
+    },
+    {
+      "name": "nav_selected",
+      "value": "#264F46E5"
     }
   ]
 }

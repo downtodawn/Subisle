@@ -328,7 +328,11 @@ export struct StatsPage {
                 .padding({ left: 14, right: 14, top: 7, bottom: 7 }).borderRadius(15)
                 .onClick(() => { this.changeViewMode(mode); });
             }, (mode: string) => mode);
-          }.padding(3).backgroundColor($r('app.color.bg_card')).borderRadius(18)
+          }.padding(3).borderRadius(18)
+            .backgroundColor(Color.Transparent)
+            .backgroundEffect({ radius: 20, saturation: 1.4, brightness: 1.0, color: $r('app.color.glass_fill') })
+            .clip(true)
+            .border({ width: 0.8, color: $r('app.color.glass_stroke') })
           Blank()
         }.width('100%')
         Row() {
