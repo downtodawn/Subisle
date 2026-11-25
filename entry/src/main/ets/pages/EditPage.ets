@@ -457,9 +457,9 @@ struct EditPage {
             }
             this.sectionTitle('金额与币种')
             if (this.kind === 'INSTALLMENT') {
-              // 分期不需要手填金额：由本金/期数/利率/方式算出来，避免「填了首期导致总额翻倍」的误解
-              Text(`每期金额：${this.instPreview.length > 0 ? this.instPreview : '请先填写本金与期数'}`)
-                .fontSize(12).fontColor($r('app.color.accent')).width('100%').maxLines(2).textAlign(TextAlign.Start)
+              // 分期不需要手填金额（上面「分期信息」已经算好每期金额并显示了），这里只留币种
+              Text('金额由分期信息自动计算').fontSize(11)
+                .fontColor($r('app.color.text_secondary')).width('100%').maxLines(1).textAlign(TextAlign.Start)
             } else {
               TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.amountText = value; })
             }

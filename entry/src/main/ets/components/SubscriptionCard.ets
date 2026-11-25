@@ -1,5 +1,6 @@
 import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
+import { Installments } from '../domain/Installments';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { formatAmount } from '../data/Currencies';
 import { promptAction } from '@kit.ArkUI';
@@ -28,6 +29,15 @@ export struct SubscriptionCard {
     return `≈ ${formatAmount(value, this.displayCurrency)}`;
   }
 
+  /** 分期卡片的进度行：分期 1/12 · 剩余 ¥1,100 */
+  private installmentText(): string {
+    if (!this.item.isInstallment) return '';
+    const summary = Installments.summary(this.item);
+    if (summary === null) return '';
+    if (summary.finished) return `已还清（共 ${summary.total} 期）`;
+    return `分期 ${summary.current}/${summary.total} 期 · 剩余 ${formatAmount(summary.remainingAmount, this.item.currency)}`;
+  }
+
   build() {
     Column({ space: 8 }) {
       Row({ space: 12 }) {
@@ -37,6 +47,10 @@ export struct SubscriptionCard {
           Row({ space: 4 }) {
             Text(`下次扣款 ${LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString()} ·`).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
             Text(Billing.dueText(Billing.daysUntil(this.item))).fontSize(12).fontColor(this.remainingColor()).maxLines(1);
+          }
+          if (this.installmentText().length > 0) {
+            Text(this.installmentText()).fontSize(11).fontColor($r('app.color.accent')).maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis });
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start);
         Column({ space: 4 }) {
