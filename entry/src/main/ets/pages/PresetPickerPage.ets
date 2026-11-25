@@ -217,7 +217,7 @@ struct PresetPickerPage {
             ForEach(this.tabs(), (title: string, index: number) => {
               Row() {
                 CategoryChip({
-                  title: title, count: this.countOf(title), active: this.activeIndex === index,
+                  title: title, active: this.activeIndex === index,
                   onTap: () => { this.keyword = ''; this.jumpTo(index); }
                 })
               }.onAreaChange((oldArea: Area, newArea: Area) => {
@@ -301,16 +301,13 @@ struct PresetPickerPage {
 @ComponentV2
 struct CategoryChip {
   @Param title: string = '';
-  @Param count: number = 0;
   @Param active: boolean = false;
   @Event onTap: () => void = () => {};
 
   build() {
-    Row({ space: 4 }) {
+    Row() {
       Text(this.title).fontSize(13).maxLines(1)
         .fontColor(this.active ? '#FFFFFF' : $r('app.color.text_primary'))
-      Text(`${this.count}`).fontSize(11).maxLines(1)
-        .fontColor(this.active ? '#E5E7FF' : $r('app.color.text_secondary'))
     }
     .padding({ left: 13, right: 13, top: 8, bottom: 8 })
     .backgroundColor(this.active ? $r('app.color.accent') : Color.Transparent)

@@ -1154,3 +1154,7 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 修复：每个分类胶囊用 `onAreaChange` 记录自身 x 坐标；`syncActive()` 里 `tabScroller.scrollTo({ xOffset: chipX-120, animation: true })`
   （Scroll 没有 scrollToIndex，原来的调用是无效的）
 - 真机验证：滑到「出行」分区时，标签栏自动右移，「出行 8」紫色高亮且完整可见 ✅
+
+## 2026-11-25 08:27 分类栏去掉数字（用户要求）
+- 顶部胶囊只留文字：全部 / 影视 / 音乐 / AI / 云存储 / 购物 / 社交 / 游戏 / 学习 / 出行
+- 分区小标题仍保留数量（「全部软件 72」「音乐 8」）
