@@ -135,8 +135,7 @@ struct TrashPage {
             Text('最近删除是空的').fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1);
             Text('你删除的订单会先放到这里，30 天内都能恢复。').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(2);
           }.width('100%').padding(20).alignItems(HorizontalAlign.Start).borderRadius(16)
-              .backgroundColor(Color.Transparent)
-              .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+              .backgroundColor($r('app.color.card_solid'))
               .clip(true)
               .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               .shadow({ radius: 20, color: $r('app.color.glass_shadow'), offsetY: 6 });
@@ -160,8 +159,7 @@ struct TrashPage {
                   .enabled(!this.busy).onClick(() => { this.confirmPurge(item); });
               }.width('100%').justifyContent(FlexAlign.Start);
             }.width('100%').padding(14).alignItems(HorizontalAlign.Start).borderRadius(16)
-              .backgroundColor(Color.Transparent)
-              .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+              .backgroundColor($r('app.color.card_solid'))
               .clip(true)
               .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               .shadow({ radius: 20, color: $r('app.color.glass_shadow'), offsetY: 6 });

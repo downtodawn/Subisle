@@ -61,8 +61,7 @@ export struct SubscriptionCard {
           Text(Billing.cycleText(this.item)).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
           Button('⋯').height(27).fontSize(16).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = !this.showActions; });
         }.alignItems(HorizontalAlign.End);
-      }.width('100%').padding(14).borderRadius(16).backgroundColor(Color.Transparent)
-.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+      }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).onClick(() => this.onOpen(this.item.id));

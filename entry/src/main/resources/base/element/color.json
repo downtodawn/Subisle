@@ -87,6 +87,38 @@
     {
       "name": "nav_selected",
       "value": "#264F46E5"
+    },
+    {
+      "name": "card_solid",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "nav_glass_fill",
+      "value": "#CCFFFFFF"
+    },
+    {
+      "name": "nav_glass_stroke",
+      "value": "#AAFFFFFF"
+    },
+    {
+      "name": "nav_glass_shadow",
+      "value": "#1F000000"
+    },
+    {
+      "name": "tab_unselected",
+      "value": "#8E8E93"
+    },
+    {
+      "name": "tab_selected",
+      "value": "#3B82F6"
+    },
+    {
+      "name": "top_btn_fill",
+      "value": "#14FFFFFF"
+    },
+    {
+      "name": "top_btn_stroke",
+      "value": "#24FFFFFF"
     }
   ]
 }

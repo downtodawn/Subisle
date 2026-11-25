@@ -152,13 +152,6 @@ struct Index {
         Column({ space: 14 }) {
           Row() {
             Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
-            // P0-2：原来用 Button('+') 会被默认内边距裁掉一角，改成居中绘制的圆形按钮
-            Stack() {
-              Text('＋').fontSize(24).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-                .textAlign(TextAlign.Center).width('100%').height('100%').includeFontPadding(false)
-            }.width(42).height(42).borderRadius(21).backgroundColor('#4F46E5')
-              .shadow({ radius: 10, color: '#4F46E5', offsetY: 4 })
-              .onClick(() => this.openPicker());
           }.width('100%')
           SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period, currency: this.store.displayCurrency,
             onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
@@ -203,8 +196,7 @@ struct Index {
                 onMoveDown: (id: number) => { this.moveItem(id, 1); } });
             }, (item: SubscriptionItem) => `${this.store.reloadTick}_${item.id}_${item.nextBillingDay}`);
           }
-          Blank().height(74);
-        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 150 });
+        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 96 });
       }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
       }
       TabContent() {
@@ -214,39 +206,49 @@ struct Index {
         SettingsPage()
       }
     }.barHeight(0).width('100%').height('100%').onChange((index: number) => { this.store.navTab = index; })
-      // 底部导航：照参考图 —— 选中块「占满整个格子」+ 切换时滑块滑动
-      Stack({ alignContent: Alignment.Start }) {
-        // 滑块（跟着 navTab 平移，动画 260ms）
-        Row()
-          .width(76).height(48).borderRadius(16)
-          .backgroundColor(this.store.navTab < 0 ? '#00000000' : $r('app.color.nav_selected'))
-          .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-          .translate({ x: this.store.navTab * 76 })
-          .animation({ duration: 260, curve: Curve.EaseOut })
-        Row() {
-          ForEach([{ icon: '⌂', label: '首页' }, { icon: '▦', label: '统计' }, { icon: '◎', label: '设置' }],
-            (item: Record<string, string>, index: number) => {
-              Column({ space: 2 }) {
-                Text(item.icon).fontSize(19).maxLines(1)
-                  .fontColor(this.store.navTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
-                Text(item.label).fontSize(10).maxLines(1)
-                  .fontColor(this.store.navTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
-              }
-              .width(76).height(48).justifyContent(FlexAlign.Center)
-              .onClick(() => this.switchTab(index));
-            }, (item: Record<string, string>) => item.label);
-        }.width(228)
-      }.width(240).height(60).padding(6).borderRadius(30)
+      // 底部悬浮层：左「胶囊 3 Tab」+ 右「独立圆形＋」（同一套毛玻璃材质）
+      Row({ space: 12 }) {
+        Stack({ alignContent: Alignment.Start }) {
+          // 选中项背后的蓝色径向辉光（跟着 navTab 平移，200ms 过渡）
+          Row()
+            .width(84).height(48).borderRadius(16)
+            .radialGradient({ center: ['50%', '50%'], radius: 60, colors: [['#593B82F6', 0], ['#003B82F6', 1]] })
+            .translate({ x: this.store.navTab * 84 })
+            .animation({ duration: 200, curve: Curve.EaseOut })
+          Row() {
+            ForEach([{ icon: '⌂', label: '首页' }, { icon: '▦', label: '统计' }, { icon: '◎', label: '设置' }],
+              (item: Record<string, string>, index: number) => {
+                Column({ space: 2 }) {
+                  Text(item.icon).fontSize(19).maxLines(1)
+                    .fontColor(this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected'))
+                  Text(item.label).fontSize(10).maxLines(1)
+                    .fontColor(this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected'))
+                }
+                .width(84).height(48).justifyContent(FlexAlign.Center)
+                .onClick(() => this.switchTab(index));
+              }, (item: Record<string, string>) => item.label);
+          }.width(252)
+        }.width(264).height(60).padding(6).borderRadius(30)
+          .backgroundColor(Color.Transparent)
+          .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
+          .clip(true)
+          .border({ width: 0.8, color: $r('app.color.nav_glass_stroke') })
+          .shadow({ radius: 20, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
+
+        // 右侧独立圆形「＋ 添加订阅」，材质与描边跟胶囊完全一致
+        Stack() {
+          Text('＋').fontSize(24).fontWeight(FontWeight.Medium).fontColor($r('app.color.tab_selected'))
+            .textAlign(TextAlign.Center).width('100%').height('100%').includeFontPadding(false)
+        }
+        .width(56).height(56).borderRadius(28)
         .backgroundColor(Color.Transparent)
-        .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
-          colorMode: ThemeColorMode.SYSTEM,
-          adaptiveColor: AdaptiveColor.DEFAULT,
-          scale: 1.0
-        })
+        .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
         .clip(true)
-        .border({ width: 0.8, color: $r('app.color.glass_stroke_nav') })
-        .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 })
-        .margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
+        .border({ width: 0.8, color: $r('app.color.nav_glass_stroke') })
+        .shadow({ radius: 20, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
+        .onClick(() => this.openPicker());
+      }
+      .margin({ bottom: 18 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%')
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }

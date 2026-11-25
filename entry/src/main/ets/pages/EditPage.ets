@@ -538,8 +538,7 @@ struct EditPage {
                   Text('预充的钱会先记在余额里，到期自动抵扣').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               }.width('100%').padding(12).borderRadius(14)
-                .backgroundColor(Color.Transparent)
-                .backgroundEffect({ radius: 28, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+                .backgroundColor($r('app.color.card_solid'))
                 .clip(true)
                 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               Row({ space: 8 }) {
@@ -560,8 +559,7 @@ struct EditPage {
                     }.width('100%')
                   }, (item: TopUpItem) => `${item.id}`)
                 }.width('100%').padding(12).borderRadius(14).alignItems(HorizontalAlign.Start)
-                  .backgroundColor(Color.Transparent)
-                  .backgroundEffect({ radius: 28, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+                  .backgroundColor($r('app.color.card_solid'))
                   .clip(true)
                   .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               }
@@ -665,8 +663,7 @@ struct EditPage {
               }.width('100%').alignItems(HorizontalAlign.Center).padding({ top: 20 })
             }
           }.width('100%').height('88%').padding(18).borderRadius(20)
-            .backgroundColor(Color.Transparent)
-            .backgroundEffect({ radius: 40, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+            .backgroundColor($r('app.color.card_solid'))
             .clip(true)
             .border({ width: 0.8, color: $r('app.color.glass_stroke') })
             .shadow({ radius: 30, color: $r('app.color.glass_shadow'), offsetY: 10 })

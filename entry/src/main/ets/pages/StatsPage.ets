@@ -329,24 +329,33 @@ export struct StatsPage {
                 .onClick(() => { this.changeViewMode(mode); });
             }, (mode: string) => mode);
           }.padding(3).borderRadius(18)
-            .backgroundColor(Color.Transparent)
-            .backgroundEffect({ radius: 20, saturation: 1.4, brightness: 1.0, color: $r('app.color.glass_fill') })
+            .backgroundColor($r('app.color.card_solid'))
             .clip(true)
             .border({ width: 0.8, color: $r('app.color.glass_stroke') })
           Blank()
         }.width('100%')
         Row() {
-          Text('‹').fontSize(24).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(-1));
+          // 顶栏右侧操作按钮：36×36 圆形微透明玻璃按钮（与底部胶囊呼应）
+          Stack() {
+            Text('‹').fontSize(20).fontColor($r('app.color.tab_selected')).maxLines(1)
+          }.width(36).height(36).borderRadius(18)
+            .backgroundColor($r('app.color.top_btn_fill'))
+            .border({ width: 0.8, color: $r('app.color.top_btn_stroke') })
+            .onClick(() => this.shiftMonth(-1));
           Text(this.monthTitle()).fontSize(18).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).textAlign(TextAlign.Center).maxLines(1);
-          Text('›').fontSize(24).fontColor($r('app.color.accent')).maxLines(1).onClick(() => this.shiftMonth(1));
+          Stack() {
+            Text('›').fontSize(20).fontColor($r('app.color.tab_selected')).maxLines(1)
+          }.width(36).height(36).borderRadius(18)
+            .backgroundColor($r('app.color.top_btn_fill'))
+            .border({ width: 0.8, color: $r('app.color.top_btn_stroke') })
+            .onClick(() => this.shiftMonth(1));
         }.width('100%')
         Column({ space: 7 }) {
           Text(this.viewMode === '年' ? '本年账单' : '本月实际账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           Text(this.money(this.monthTotal())).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
           Text(`已付 ${this.money(this.paidTotal())} · 待付 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '年均' : '月均'}摊薄 ${this.money(this.monthlyAvg())}`)
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
-        }.width('100%').padding(15).borderRadius(16).backgroundColor(Color.Transparent)
-.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+        }.width('100%').padding(15).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
@@ -381,8 +390,7 @@ export struct StatsPage {
                 }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}`);
               }.width('100%')
             }, (_day: number, row: number) => `week_${row}`)
-          }.width('100%').padding(10).borderRadius(16).backgroundColor(Color.Transparent)
-.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+          }.width('100%').padding(10).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 })
@@ -396,8 +404,7 @@ export struct StatsPage {
               }, (line: string, index: number) => `${index}_${line}`);
             }
             Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
-          }.width('100%').padding(14).borderRadius(16).backgroundColor(Color.Transparent)
-.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+          }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
@@ -429,8 +436,7 @@ export struct StatsPage {
           if (this.rankList().length === 0) {
             Text('还没有消费记录').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           }
-        }.width('100%').padding(14).borderRadius(16).backgroundColor(Color.Transparent)
-.backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+        }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)

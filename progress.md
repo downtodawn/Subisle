@@ -1301,3 +1301,26 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 实现：`Stack` 里放一个 76×48 的滑块（`translate({ x: navTab*76 })` + `animation 260ms EaseOut`），上面叠 3 个等宽可点区域
 - 同时确认系统 `Tabs` 的**左右滑动切换**仍然可用（截图：左滑后高亮滑到「设置」格子、页面切到设置）
 - 真机验证：点「统计」→ 滑块移动到中间；左滑 → 滑块滑到第三格 ✅
+
+## 2026-11-26 00:05 深色模式底部导航按新规范重构（用户详细 spec）
+### 1) 层级与底色
+- 深色页面底色改为**纯黑 #000000**（bg_page）
+- 业务卡片**不再做毛玻璃**：改实心深灰 `card_solid`（深 #16161A / 浅 #FFFFFF）+ 0.8 描边 + 轻投影（16 处 backgroundEffect 全部替换）
+- 列表底部 padding 96，Stack(alignContent: Bottom) 让卡片从胶囊下方穿过
+
+### 2) 底部「胶囊 + 独立圆钮」
+- 左胶囊 264×60 圆角 30（3 Tab），右侧 56×56 正圆「＋」按钮，间距 12，底边距 18
+- 材质：`backgroundColor(Color.Transparent)` + `clip(true)` + `backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: nav_glass_fill })`
+  深色 fill `#66181A20`、描边 `#29FFFFFF`、阴影 `#66000000`（radius 20, offsetY 6）
+
+### 3) 选中 Tab 蓝色辉光
+- 未选中 `#8E8E93`；选中 `#3B82F6`
+- 选中格底下叠一层 `radialGradient` 蓝光（#593B82F6 → #003B82F6），`translate` + `animation 200ms` 平滑滑动
+
+### 4) 顶栏操作按钮
+- 统计页 ‹ › 改为 36×36 圆形玻璃按钮（#14FFFFFF 底 + 0.8 #24FFFFFF 描边）
+
+### 真机验证（深色）
+- 造了 6 条测试订阅滚动验证：卡片经过胶囊下方时确实被实时模糊（截图 f1_nav 可见文字被虚化）
+- 胶囊外圈高光边、选中格蓝色光晕都正常
+- 验证完已删除测试数据（当前订阅 0 条）
