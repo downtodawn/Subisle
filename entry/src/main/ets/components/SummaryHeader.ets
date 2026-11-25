@@ -14,6 +14,8 @@ export struct SummaryHeader {
   @Param onCurrencyChange: (currency: string) => void = (_currency: string) => {};
   @Param onStats: () => void = () => {};
   @Local currencyOpen: boolean = false;
+  /** 币种按钮按压态：按下时按钮周围有一圈微弱蓝光（pointLight 不被本机 SDK 支持，用径向渐变模拟） */
+  @Local currencyPressed: boolean = false;
 
   private rates(): RateTable {
     return RatesManager.getInstance().current;
@@ -62,8 +64,22 @@ export struct SummaryHeader {
           Text('周期支出').fontSize(13).fontColor('#FFFFFF').opacity(0.8).maxLines(1);
           Text(formatAmount(this.total(), this.currency)).fontSize(30).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Button(`${currencyName(this.currency)} (${this.currency}) ▾`).fontSize(11).fontColor('#FFFFFF').backgroundColor('#33FFFFFF')
-          .borderRadius(16).onClick(() => { this.currencyOpen = true; });
+        Stack() {
+          if (this.currencyPressed) {
+            Row().width('100%').height('100%').borderRadius(16)
+              .radialGradient({ center: ['50%', '50%'], radius: 60, colors: [['#663B82F6', 0], ['#003B82F6', 1]] })
+          }
+          Text(`${currencyName(this.currency)} (${this.currency}) ▾`).fontSize(11).fontColor('#FFFFFF')
+            .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+        }
+        .borderRadius(16).backgroundColor('#33FFFFFF')
+        .onTouch((event: TouchEvent) => {
+          if (event.type === TouchType.Down) { this.currencyPressed = true; }
+          else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+            animateTo({ duration: 180, curve: Curve.EaseOut }, () => { this.currencyPressed = false; });
+          }
+        })
+        .onClick(() => { this.currencyOpen = true; });
       }.width('100%').alignItems(VerticalAlign.Top)
       Row({ space: 5 }) {
         ForEach(['WEEK', 'MONTH', 'YEAR'], (key: string) => {
