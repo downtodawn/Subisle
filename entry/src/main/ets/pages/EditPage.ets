@@ -330,6 +330,22 @@ struct EditPage {
         console.error('同步系统日历失败:', JSON.stringify(calendarError));
       }
       if (this.editId > 0) {
+        // 关键：编辑页只负责「表单字段」，余额/创建时间/排序/分期进度/日历事件号这些
+        // 必须从数据库里最新的那行带回来，否则会被 this.item 里的旧快照覆盖
+        // （2026-11-25 真机踩到：充值 130 后点保存，余额被写回 0）
+        const fresh = await SubscriptionDao.get(this.context(), this.editId);
+        if (fresh !== null) {
+          this.item.balance = fresh.balance;
+          this.item.createdAt = fresh.createdAt;
+          this.item.sortIndex = fresh.sortIndex;
+          this.item.remindedForDay = fresh.remindedForDay;
+          this.item.overdueNotifiedDay = fresh.overdueNotifiedDay;
+          this.item.instTermOffset = fresh.instTermOffset;
+          this.item.instPaidBefore = fresh.instPaidBefore;
+          this.item.instPrincipalBefore = fresh.instPrincipalBefore;
+          this.item.instPaidOffDay = fresh.instPaidOffDay;
+          if (this.item.calendarEventId.length === 0) this.item.calendarEventId = fresh.calendarEventId;
+        }
         this.item.id = this.editId;
         const rows = await SubscriptionDao.update(this.context(), this.item);
         if (rows <= 0) {
