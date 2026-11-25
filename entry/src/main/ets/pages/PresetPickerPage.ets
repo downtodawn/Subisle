@@ -1,4 +1,4 @@
-import { router } from '@kit.ArkUI';
+import { router, promptAction } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { display } from '@kit.ArkUI';
@@ -38,10 +38,13 @@ struct PresetPickerPage {
     return PRESET_APPS.filter((item: PresetApp) => item.category === category).length;
   }
 
-  /** 分区：搜索时只显示一个「搜索结果」段；否则「全部软件」+ 各分类 */
+  /** 分区：搜索 → 结果段；选中某分类 → 只显示该分类；未选（全部）→ 按分类分组完整展示 */
   private sections(): string[] {
     if (this.keyword.trim().length > 0) return ['搜索结果'];
-    return ['全部'].concat(this.categories);
+    if (this.activeIndex > 0 && this.activeIndex <= this.categories.length) {
+      return [this.categories[this.activeIndex - 1]];
+    }
+    return this.categories;
   }
 
   private listOf(section: string): PresetApp[] {
@@ -50,13 +53,11 @@ struct PresetPickerPage {
       return PRESET_APPS.filter((item: PresetApp) =>
         item.name.toLowerCase().includes(word) || item.category.toLowerCase().includes(word));
     }
-    if (section === '全部') return PRESET_APPS;
     return PRESET_APPS.filter((item: PresetApp) => item.category === section);
   }
 
   private sectionTitle(section: string): string {
     if (section === '搜索结果') return `搜索结果 ${this.listOf(section).length}`;
-    if (section === '全部') return '全部软件';
     return section;
   }
 
@@ -121,24 +122,10 @@ struct PresetPickerPage {
     }
   }
 
+  /** 点分类标签 = 直接筛选：全部 → 分组全量；某分类 → 只看这一类 */
   private jumpTo(index: number): void {
     this.activeIndex = index;
-    this.jumping = true;
-    const list: string[] = this.sections();
-    let offset: number = 0;
-    const measured: number | undefined = this.sectionY.get(index);
-    if (measured !== undefined) {
-      offset = measured;
-    } else {
-      for (let i = 0; i < index && i < list.length; i++) offset += this.heightOf(list[i], i);
-    }
-    try { this.scroller.scrollTo({ xOffset: 0, yOffset: offset, animation: true }); }
-    catch (error) { console.error('滚动到分区失败:', JSON.stringify(error)); }
-    // 动画期间滚动事件会不断回写 activeIndex（会把高亮打回「全部」），这里锁到动画结束再落定
-    setTimeout(() => {
-      this.activeIndex = index;
-      this.jumping = false;
-    }, 800);
+    this.keyword = '';
   }
 
   private goCustom(): void {
@@ -165,39 +152,6 @@ struct PresetPickerPage {
     }
     .width('25%').padding({ top: 8, bottom: 10 })
     .onClick(() => this.goPreset(preset));
-  }
-
-  private pollTimer: number = -1;
-
-  aboutToAppear(): void {
-    this.initSafeTop();
-    // 本机 Scroll/List 的 onScroll、onDidScroll、onScrollIndex、onVisibleAreaChange 都不回调，
-    // 只能用定时器轮询滚动偏移来驱动标签高亮（200ms 一次，开销可忽略）
-    this.pollTimer = setInterval(() => {
-      try {
-        const offset: number = this.scroller.currentOffset().yOffset;
-        this.syncByOffset(offset);
-      } catch (error) { /* 滚动容器还没挂载时忽略 */ }
-    }, 200);
-  }
-
-  aboutToDisappear(): void {
-    if (this.pollTimer !== -1) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = -1;
-    }
-  }
-
-  /** 状态栏高度（vp）：整窗模式下手动补安全区，防止标题/返回键压到状态栏 */
-  private initSafeTop(): void {
-    try {
-      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
-        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-        this.safeTop = px2vp(area.topRect.height);
-      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
-    } catch (error) {
-      console.error('读取状态栏高度异常:', JSON.stringify(error));
-    }
   }
 
   build() {
@@ -231,40 +185,19 @@ struct PresetPickerPage {
 
       // 分类标签：单行横向滑动，滚动内容时自动高亮
       if (this.keyword.trim().length === 0) {
-        Stack({ alignContent: Alignment.Start }) {
-          Scroll(this.tabScroller) {
-            Row() {
-              ForEach(this.tabs(), (title: string, index: number) => {
-                Row() {
-                  CategoryChip({
-                    title: title, active: this.activeIndex === index,
-                    onTap: () => { this.keyword = ''; this.jumpTo(index); }
-                  })
-                }.onAreaChange((oldArea: Area, newArea: Area) => {
-                  const x: number = Number(newArea.position.x);
-                  if (!Number.isNaN(x)) this.chipX.set(index, x);
-                })
-              }, (title: string) => title)
-            }.padding({ left: 18, right: 18 })
-          }
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
-          .width('100%').height(46)
-
-          // 左边缘渐隐
-          Row().width(22).height(46)
-            .linearGradient({ angle: 90, colors: [[$r('app.color.edge_fade'), 0], ['#00FFFFFF', 1]] })
-            .hitTestBehavior(HitTestMode.None)
-          // 右边缘渐隐
-          Row() {
-            Blank().layoutWeight(1)
-            Row().width(22).height(46)
-              .linearGradient({ angle: 90, colors: [['#00FFFFFF', 0], [$r('app.color.edge_fade'), 1]] })
-          }
-          .width('100%').height(46)
-          .hitTestBehavior(HitTestMode.None)
+        // 分类标签：改成 2 排换行（不再放在横向 Scroll 里 —— 横滑容器会吞掉点按事件，这是标签点不动的真凶）
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+          ForEach(this.tabs(), (title: string, index: number) => {
+            // 换成 Button：Text 在这个 Flex 里 onClick 不响应（真机实测），Button 点按稳定
+            Button(title).fontSize(13).fontWeight(FontWeight.Normal)
+              .fontColor(this.activeIndex === index ? '#FFFFFF' : $r('app.color.text_primary'))
+              .backgroundColor(this.activeIndex === index ? $r('app.color.accent') : $r('app.color.bg_chip'))
+              .borderRadius(18).height(38).padding({ left: 14, right: 14 })
+              .margin({ right: 8, bottom: 8 })
+              .onClick(() => { this.jumpTo(index); })
+          }, (title: string) => title)
         }
-        .width('100%').height(46).margin({ bottom: 10 })
+        .width('100%').padding({ left: 18, right: 18 })
       }
 
       // 内容：全部软件 + 各分类，连续往下翻
@@ -273,13 +206,13 @@ struct PresetPickerPage {
         ForEach(this.sections(), (section: string, index: number) => {
           Column({ space: 8 }) {
               Row({ space: 8 }) {
-                Text(this.sectionTitle(section)).fontSize(15).fontWeight(FontWeight.Medium)
+                Text(this.sectionTitle(section)).fontSize(16).fontWeight(FontWeight.Medium)
                   .fontColor($r('app.color.text_primary')).maxLines(1)
                 Text(`${this.listOf(section).length}`).fontSize(11)
                   .fontColor($r('app.color.text_secondary')).maxLines(1)
               }.width('100%').justifyContent(FlexAlign.Start)
 
-              if (index === 0) {
+              if (index === 0 && this.activeIndex === 0 && this.keyword.trim().length === 0) {
                 // 自定义订阅入口（照安卓原版放在列表最上方）
                 Row({ space: 12 }) {
                   Text('＋').fontSize(24).fontColor('#FFFFFF').width(44).height(44)
