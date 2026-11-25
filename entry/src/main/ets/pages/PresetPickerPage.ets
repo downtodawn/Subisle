@@ -84,16 +84,16 @@ struct PresetPickerPage {
     return this.TITLE_H + this.rowsOf(section) * this.ROW_H + (index === 0 ? this.BANNER_H : 0) + this.SECTION_GAP;
   }
 
-  /** 按滚动偏移量算出当前应该高亮第几个分区 */
+  /** 按滚动偏移量 + 实测分区坐标算出当前分区 */
   private syncByOffset(offset: number): void {
+    if (this.jumping) return;
     const list: string[] = this.sections();
-    let acc: number = 0;
     let index: number = 0;
     for (let i = 0; i < list.length; i++) {
-      const h: number = this.heightOf(list[i], i);
-      if (offset < acc + h * 0.66) { index = i; break; }
-      acc += h;
-      index = i;
+      const y: number | undefined = this.sectionY.get(i);
+      if (y === undefined) continue;
+      // 分区顶部越过视口顶部往上一点点就算「当前分区」
+      if (offset + 60 >= y) index = i;
     }
     this.syncActive(index);
   }
@@ -152,6 +152,26 @@ struct PresetPickerPage {
     }
     .width('25%').padding({ top: 8, bottom: 10 })
     .onClick(() => this.goPreset(preset));
+  }
+
+  private pollTimer: number = -1;
+
+  aboutToAppear(): void {
+    // 本机 Scroll/List 的 onScroll、onDidScroll、onScrollIndex、onVisibleAreaChange 都不回调，
+    // 只能用定时器轮询滚动偏移来驱动标签高亮（200ms 一次，开销可忽略）
+    this.pollTimer = setInterval(() => {
+      try {
+        const offset: number = this.scroller.currentOffset().yOffset;
+        this.syncByOffset(offset);
+      } catch (error) { /* 滚动容器还没挂载时忽略 */ }
+    }, 200);
+  }
+
+  aboutToDisappear(): void {
+    if (this.pollTimer !== -1) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = -1;
+    }
   }
 
   build() {

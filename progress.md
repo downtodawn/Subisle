@@ -1142,3 +1142,9 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 ### 收尾
 - 清掉测试数据 zztest（已永久删除）；当前数据：3 条有效订阅 + 2 条在回收站
 - 手机恢复：性能模式关、息屏 2 分钟
+
+## 2026-11-25 08:20 滚动联动标签高亮 —— 已解决（用户录屏确认）
+- 所有滚动回调（onScrollIndex/onScroll/onDidScroll/onVisibleAreaChange）在本机都不触发
+- 最终方案：`setInterval(200ms)` 轮询 `scroller.currentOffset().yOffset` + `onAreaChange` 记录每个分区真实布局 y
+  → 手动滑动时标签自动高亮，点标签也精确跳转
+- 用户录屏确认「正常了」✅
