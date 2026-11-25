@@ -1324,3 +1324,18 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 造了 6 条测试订阅滚动验证：卡片经过胶囊下方时确实被实时模糊（截图 f1_nav 可见文字被虚化）
 - 胶囊外圈高光边、选中格蓝色光晕都正常
 - 验证完已删除测试数据（当前订阅 0 条）
+
+## 2026-11-26 00:10-00:30 顶部留白修复 + 底部胶囊跟手滑动
+### 1) 顶部多余空白（真因不是 padding）
+- 真因：`Scroll` 内容比视口小时**默认居中对齐** → 首页/统计/设置/垃圾桶 顶部凭空多出 ~85vp
+- 修复：给这些 Scroll 加 `.align(Alignment.TopStart)`；再把内容 `padding.top` 调到 **50**（实测标题距状态栏底 10vp，符合 8~12vp 要求）
+- 真机 dump 验证：标题 y 从 394px（131vp）回到 175px（58vp），截图紧贴状态栏下方
+
+### 2) 底部胶囊「跟手滑动 + 点按」双模式
+- 抽独立滑块层：`translate({ x: navIndicatorX })`，拖动时 `animation({duration:0})` 关掉动画保证跟手
+- `onTouch`：Down/Move 按手指 x 实时更新 slider（clamp 0~168）；Up/Cancel 用 `Math.round(x/84)` 求目标索引，`animateTo(220ms, EaseOut)` 吸附并 `switchTab`
+- `@Monitor('store.navTab')` 保证从内容区左右滑动切页时滑块同步
+- 真机验证：在胶囊上从「首页」往右拖 → 松手后吸附到「统计」并切页（截图：蓝色光晕落在统计格）✅
+
+### 过程事故（已恢复）
+- 调试顶部间距时脚本误把 `Index.ets` 写成了 TrashPage 的内容 → `git checkout` 恢复后用精确替换重做；现在文件正常、编译通过、已装机

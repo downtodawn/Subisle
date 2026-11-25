@@ -24,6 +24,11 @@ struct Index {
   @Local period: SummaryPeriod = 'MONTH';
   @Local sortOrder: SortOrder = 'NEXT_DATE';
   @Local categoryFilter: string = '';
+  /** 底部导航滑块位置（vp）：拖动跟手、松手吸附 */
+  @Local navIndicatorX: number = 0;
+  @Local navDragging: boolean = false;
+  private readonly NAV_TAB_W: number = 84;
+  private readonly NAV_MAX_X: number = 168;
   private settings: SettingsManager | null = null;
   @Local currentTab: number = 0;
   private tabsController: TabsController = new TabsController();
@@ -99,6 +104,17 @@ struct Index {
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
   /** 新增订阅：先进「选服务」页（搜索 → 分类 → 自定义 → 再填信息） */
+  /** 手指位置 → 滑块 x（让手指落在 Tab 中央，并限制在有效区间） */
+  private moveIndicator(localX: number): void {
+    const x: number = localX - this.NAV_TAB_W / 2;
+    this.navIndicatorX = Math.max(0, Math.min(this.NAV_MAX_X, x));
+  }
+
+  @Monitor('store.navTab')
+  onNavTabChanged(): void {
+    if (!this.navDragging) this.navIndicatorX = this.store.navTab * this.NAV_TAB_W;
+  }
+
   private openPicker(): void { router.pushUrl({ url: 'pages/PresetPickerPage' }); }
   private async deleteItem(id: number): Promise<void> {
     const item = await SubscriptionDao.get(this.context(), id);
@@ -196,8 +212,8 @@ struct Index {
                 onMoveDown: (id: number) => { this.moveItem(id, 1); } });
             }, (item: SubscriptionItem) => `${this.store.reloadTick}_${item.id}_${item.nextBillingDay}`);
           }
-        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, left: 18, right: 18, bottom: 96 });
-      }.width('100%').height('100%').expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+        }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, left: 18, right: 18, bottom: 96 });
+      }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart);
       }
       TabContent() {
         StatsPage()
@@ -213,8 +229,8 @@ struct Index {
           Row()
             .width(84).height(48).borderRadius(16)
             .radialGradient({ center: ['50%', '50%'], radius: 60, colors: [['#593B82F6', 0], ['#003B82F6', 1]] })
-            .translate({ x: this.store.navTab * 84 })
-            .animation({ duration: 200, curve: Curve.EaseOut })
+            .translate({ x: this.navIndicatorX })
+            .animation(this.navDragging ? { duration: 0 } : { duration: 220, curve: Curve.EaseOut })
           Row() {
             ForEach([{ icon: '⌂', label: '首页' }, { icon: '▦', label: '统计' }, { icon: '◎', label: '设置' }],
               (item: Record<string, string>, index: number) => {
@@ -228,6 +244,23 @@ struct Index {
                 .onClick(() => this.switchTab(index));
               }, (item: Record<string, string>) => item.label);
           }.width(252)
+          .onTouch((event: TouchEvent) => {
+            const touch = event.touches[0];
+            if (touch === undefined) return;
+            if (event.type === TouchType.Down) {
+              this.navDragging = true;
+              this.moveIndicator(touch.x);
+            } else if (event.type === TouchType.Move) {
+              this.moveIndicator(touch.x);
+            } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+              this.navDragging = false;
+              const target: number = Math.max(0, Math.min(2, Math.round(this.navIndicatorX / this.NAV_TAB_W)));
+              animateTo({ duration: 220, curve: Curve.EaseOut }, () => {
+                this.navIndicatorX = target * this.NAV_TAB_W;
+              });
+              if (target !== this.store.navTab) this.switchTab(target);
+            }
+          })
         }.width(264).height(60).padding(6).borderRadius(30)
           .backgroundColor(Color.Transparent)
           .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })

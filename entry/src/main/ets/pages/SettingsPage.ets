@@ -192,7 +192,7 @@ export struct SettingsPage {
   }
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      GlassBackdrop()
+      GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Scroll() {
     Column({ space: 12 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
@@ -302,10 +302,10 @@ export struct SettingsPage {
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
 
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
-    }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 20, right: 20 })
+    }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, bottom: 100, left: 20, right: 20 })
     }
     .width('100%').height('100%')
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
+    .scrollBar(BarState.Off).align(Alignment.TopStart)
     }
     .width('100%').height('100%')
     .bindContentCover(this.showCalendarDiagnosis, this.diagnosisOverlay(), {

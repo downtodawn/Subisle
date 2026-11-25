@@ -670,6 +670,6 @@ struct EditPage {
         }.width('100%').height('100%').backgroundColor('#99000000').padding(14)
       }
     }
-    .width('100%').height('100%').padding({ top: 40, bottom: 36, left: 16, right: 16 }).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .width('100%').height('100%').padding({ top: 8, bottom: 36, left: 16, right: 16 })
   }
 }

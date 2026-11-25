@@ -186,14 +186,14 @@ struct PresetPickerPage {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      GlassBackdrop()
+      GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
       // 顶部：返回 + 标题
       Row({ space: 12 }) {
         Text('‹').fontSize(28).fontColor($r('app.color.text_primary')).maxLines(1)
           .onClick(() => router.back())
         Text('添加订阅').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
-      }.width('100%').padding({ top: 44, bottom: 10, left: 18, right: 18 })
+      }.width('100%').padding({ top: 8, bottom: 10, left: 18, right: 18 })
 
       // 搜索框
       Row({ space: 8 }) {
@@ -296,7 +296,7 @@ struct PresetPickerPage {
       .width('100%').height('100%')
     }
     .width('100%').height('100%')
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    
   }
 }
 

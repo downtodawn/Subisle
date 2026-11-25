@@ -169,6 +169,6 @@ struct TrashPage {
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 20, left: 18, right: 18, bottom: 40 })
     }
     .width('100%').height('100%')
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
+    .scrollBar(BarState.Off).align(Alignment.TopStart)
   }
 }

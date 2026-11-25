@@ -129,7 +129,7 @@ struct ReminderBatchPage {
           .border({ width: 0.8, color: $r('app.color.glass_stroke') })
           .shadow({ radius: 20, color: $r('app.color.glass_shadow'), offsetY: 6 })
       }
-    }.width('100%').height('100%').padding({ top: 40, bottom: 24, left: 18, right: 18 })
-      .backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    }.width('100%').height('100%').padding({ top: 8, bottom: 24, left: 18, right: 18 })
+      .backgroundColor($r('app.color.bg_page'))
   }
 }
