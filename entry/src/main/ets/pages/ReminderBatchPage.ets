@@ -1,5 +1,6 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
@@ -8,6 +9,7 @@ import { AppStore } from '../state/AppStore';
 @Entry
 @ComponentV2
 struct ReminderBatchPage {
+  @Local safeTop: number = 0;
   @Local items: SubscriptionItem[] = [];
   @Local selectedIds: number[] = [];
   @Local panelOpen: boolean = false;
@@ -16,7 +18,20 @@ struct ReminderBatchPage {
   @Local syncToCalendar: boolean = false;
   @Local busy: boolean = false;
 
-  aboutToAppear(): void { this.loadItems(); }
+  aboutToAppear(): void {
+    this.initSafeTop(); this.loadItems(); }
+  /** 状态栏高度（vp）：整窗模式下手动补安全区，防止标题/返回键压到状态栏 */
+  private initSafeTop(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
+        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
+    } catch (error) {
+      console.error('读取状态栏高度异常:', JSON.stringify(error));
+    }
+  }
+
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private async loadItems(): Promise<void> {
     const all: SubscriptionItem[] = await SubscriptionDao.getAll(this.context());

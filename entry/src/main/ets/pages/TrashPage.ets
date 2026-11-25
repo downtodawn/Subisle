@@ -1,5 +1,6 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
@@ -12,6 +13,7 @@ import { LocalDateLite } from '../utils/LocalDateLite';
 @Entry
 @ComponentV2
 struct TrashPage {
+  @Local safeTop: number = 0;
   @Local items: SubscriptionItem[] = [];
   @Local loading: boolean = true;
   @Local busy: boolean = false;
@@ -19,7 +21,20 @@ struct TrashPage {
   private static readonly KEEP_DAYS: number = 30;
 
   aboutToAppear(): void {
+    this.initSafeTop();
     this.load();
+  }
+
+  /** 状态栏高度（vp）：整窗模式下手动补安全区，防止标题/返回键压到状态栏 */
+  private initSafeTop(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
+        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
+    } catch (error) {
+      console.error('读取状态栏高度异常:', JSON.stringify(error));
+    }
   }
 
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
@@ -166,7 +181,7 @@ struct TrashPage {
           }, (item: SubscriptionItem) => `${item.id}_${item.deletedAt}`);
         }
         Blank().height(40);
-      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 20, left: 18, right: 18, bottom: 40 })
+      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: this.safeTop + 12, left: 18, right: 18, bottom: 40 })
     }
     .width('100%').height('100%')
     .scrollBar(BarState.Off).align(Alignment.TopStart)

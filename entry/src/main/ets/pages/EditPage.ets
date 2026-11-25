@@ -1,5 +1,6 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { SubscriptionDao, SubscriptionItem, CycleUnit, InstallmentMethod } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
@@ -49,6 +50,7 @@ struct EditPage {
   @Local iconColor: string = '#0F766E';
   @Local iconValue: string = '';
   @Local presetKey: string = '';
+  @Local safeTop: number = 0;
   @Local loaded: boolean = false;
   /** 全局显示币种（P0-4：外币时在金额下方标出与人民币的换算参考） */
   @Local displayCurrency: string = 'CNY';
@@ -74,6 +76,7 @@ struct EditPage {
   private editId: number = 0;
 
   aboutToAppear(): void {
+    this.initSafeTop();
     // getParams() 在没有参数时返回的是 undefined（不是 null）——只判 null 会崩
     // 2026-11-25 真机崩溃：TypeError: Cannot load property of null or undefined（EditPage aboutToAppear）
     const rawParams: Object | undefined = router.getParams() as Object | undefined;
@@ -212,6 +215,18 @@ struct EditPage {
       console.error('加载订阅失败:', JSON.stringify(e));
     } finally {
       this.loaded = true;
+    }
+  }
+
+  /** 状态栏高度（vp）：整窗模式下手动补安全区，防止标题/返回键压到状态栏 */
+  private initSafeTop(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
+        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
+    } catch (error) {
+      console.error('读取状态栏高度异常:', JSON.stringify(error));
     }
   }
 
@@ -670,6 +685,6 @@ struct EditPage {
         }.width('100%').height('100%').backgroundColor('#99000000').padding(14)
       }
     }
-    .width('100%').height('100%').padding({ top: 8, bottom: 36, left: 16, right: 16 })
+    .width('100%').height('100%').padding({ top: this.safeTop + 8, bottom: 36, left: 16, right: 16 })
   }
 }

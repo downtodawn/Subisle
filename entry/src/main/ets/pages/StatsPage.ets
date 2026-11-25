@@ -440,7 +440,7 @@ export struct StatsPage {
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
-      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, bottom: 120, left: 18, right: 18 })
+      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, bottom: 136, left: 18, right: 18 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart)
     }
     .width('100%').height('100%')

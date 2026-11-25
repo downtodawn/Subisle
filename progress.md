@@ -1339,3 +1339,13 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 
 ### 过程事故（已恢复）
 - 调试顶部间距时脚本误把 `Index.ets` 写成了 TrashPage 的内容 → `git checkout` 恢复后用精确替换重做；现在文件正常、编译通过、已装机
+
+## 2026-11-26 00:20-00:45 4 项修复（二级页安全区 / 导航宽度 / 滑块同步 / 统计留白）
+1. **二级页压状态栏**：整窗模式下二级页也要手动补安全区 → 新增 `initSafeTop()`（`window.getAvoidArea(TYPE_SYSTEM).topRect.height` → vp），
+   选服务页/编辑页/垃圾桶/批量提醒的 `padding.top` 改为 `safeTop + 8~12`。真机确认「添加订阅」返回键与标题已在状态栏下方 ✅
+2. **导航宽度自适应**：胶囊宽度按 `screenW - 32 - (首页 ? 68 : 0)` 计算，
+   首页保留右侧 56 圆钮 + 12 间距；统计/设置时胶囊撑满（左右各 16），带 220ms 宽度动画（`calcCapsuleW` + `applyTab`）
+3. **滑块占满 1/3**：滑块宽 = (胶囊内宽)/3、高 52（上下各留 4）、圆角 26，径向蓝光；`navIndicatorX` 单向由 `store.navTab` 驱动
+   - 拖动：Down/Move 只临时更新 `navIndicatorX`；Up/Cancel → `Math.round(x/tabW)` 求 target → `applyTab(target)` 里同时更新 navTab + capsuleW + indicator（animateTo 220ms）
+4. **统计页底部留白** 120 → 136vp
+真机验证：连拖 4 次后页面在「设置」、高亮也在「设置」；首页/统计两种宽度形态都正确；滑块饱满占满栏位 ✅

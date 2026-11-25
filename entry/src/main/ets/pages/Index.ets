@@ -1,5 +1,6 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
+import { display } from '@kit.ArkUI';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
@@ -27,13 +28,21 @@ struct Index {
   /** 底部导航滑块位置（vp）：拖动跟手、松手吸附 */
   @Local navIndicatorX: number = 0;
   @Local navDragging: boolean = false;
-  private readonly NAV_TAB_W: number = 84;
-  private readonly NAV_MAX_X: number = 168;
+  /** 屏幕宽（vp）与随之计算的胶囊/单格宽度 */
+  @Local screenW: number = 360;
+  @Local capsuleW: number = 0;
+  private get tabW(): number { return this.capsuleW > 0 ? (this.capsuleW - 8) / 3 : 84; }
+  private get showFab(): boolean { return this.store.navTab === 0; }
   private settings: SettingsManager | null = null;
   @Local currentTab: number = 0;
   private tabsController: TabsController = new TabsController();
 
   aboutToAppear(): void {
+    try {
+      const d = display.getDefaultDisplaySync();
+      this.screenW = d.width / d.densityPixels;
+    } catch (error) { this.screenW = 360; }
+    this.capsuleW = this.calcCapsuleW();
     const params = router.getParams() as CategoryRouteParams | undefined;
     if (params !== undefined && params !== null && params.category !== undefined) this.categoryFilter = params.category;
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -106,13 +115,30 @@ struct Index {
   /** 新增订阅：先进「选服务」页（搜索 → 分类 → 自定义 → 再填信息） */
   /** 手指位置 → 滑块 x（让手指落在 Tab 中央，并限制在有效区间） */
   private moveIndicator(localX: number): void {
-    const x: number = localX - this.NAV_TAB_W / 2;
-    this.navIndicatorX = Math.max(0, Math.min(this.NAV_MAX_X, x));
+    const x: number = localX - this.tabW / 2;
+    this.navIndicatorX = Math.max(0, Math.min(this.tabW * 2, x));
   }
 
   @Monitor('store.navTab')
   onNavTabChanged(): void {
-    if (!this.navDragging) this.navIndicatorX = this.store.navTab * this.NAV_TAB_W;
+    // 页面索引变了（点按 / 内容区左右滑动 / 外部调用）→ 胶囊宽度与滑块严格跟随
+    this.capsuleW = this.calcCapsuleW();
+    this.navIndicatorX = this.store.navTab * this.tabW;
+  }
+
+  /** 胶囊宽度：首页时有右侧 ＋ 圆钮（56 + 12 间距），统计/设置时撑满（左右各 16） */
+  private calcCapsuleW(): number {
+    const available: number = this.screenW - 32;
+    return this.showFab ? available - 68 : available;
+  }
+
+  private applyTab(index: number): void {
+    animateTo({ duration: 220, curve: Curve.EaseOut }, () => {
+      this.store.navTab = index;
+      this.capsuleW = this.calcCapsuleW();
+      this.navIndicatorX = index * this.tabW;
+    });
+    this.tabsController.changeIndex(index);
   }
 
   private openPicker(): void { router.pushUrl({ url: 'pages/PresetPickerPage' }); }
@@ -221,14 +247,14 @@ struct Index {
       TabContent() {
         SettingsPage()
       }
-    }.barHeight(0).width('100%').height('100%').onChange((index: number) => { this.store.navTab = index; })
-      // 底部悬浮层：左「胶囊 3 Tab」+ 右「独立圆形＋」（同一套毛玻璃材质）
+    }.barHeight(0).width('100%').height('100%').onChange((index: number) => { if (index !== this.store.navTab) this.store.navTab = index; })
+      // 底部悬浮层：胶囊随 Tab 伸缩（首页留出右侧＋圆钮位置，统计/设置撑满整个宽度）
       Row({ space: 12 }) {
         Stack({ alignContent: Alignment.Start }) {
-          // 选中项背后的蓝色径向辉光（跟着 navTab 平移，200ms 过渡）
+          // 选中滑块：宽 = 胶囊内宽 / 3，上下留 4vp，占满整个栏位
           Row()
-            .width(84).height(48).borderRadius(16)
-            .radialGradient({ center: ['50%', '50%'], radius: 60, colors: [['#593B82F6', 0], ['#003B82F6', 1]] })
+            .width(this.tabW).height(52).borderRadius(26)
+            .radialGradient({ center: ['50%', '50%'], radius: 72, colors: [['#593B82F6', 0], ['#003B82F6', 1]] })
             .translate({ x: this.navIndicatorX })
             .animation(this.navDragging ? { duration: 0 } : { duration: 220, curve: Curve.EaseOut })
           Row() {
@@ -240,10 +266,11 @@ struct Index {
                   Text(item.label).fontSize(10).maxLines(1)
                     .fontColor(this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected'))
                 }
-                .width(84).height(48).justifyContent(FlexAlign.Center)
-                .onClick(() => this.switchTab(index));
+                .width(this.tabW).height(52).justifyContent(FlexAlign.Center)
+                .onClick(() => this.applyTab(index));
               }, (item: Record<string, string>) => item.label);
-          }.width(252)
+          }
+          .width(this.capsuleW - 8)
           .onTouch((event: TouchEvent) => {
             const touch = event.touches[0];
             if (touch === undefined) return;
@@ -254,33 +281,36 @@ struct Index {
               this.moveIndicator(touch.x);
             } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
               this.navDragging = false;
-              const target: number = Math.max(0, Math.min(2, Math.round(this.navIndicatorX / this.NAV_TAB_W)));
-              animateTo({ duration: 220, curve: Curve.EaseOut }, () => {
-                this.navIndicatorX = target * this.NAV_TAB_W;
-              });
-              if (target !== this.store.navTab) this.switchTab(target);
+              const target: number = Math.max(0, Math.min(2, Math.round(this.navIndicatorX / this.tabW)));
+              this.applyTab(target);
             }
           })
-        }.width(264).height(60).padding(6).borderRadius(30)
-          .backgroundColor(Color.Transparent)
-          .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
-          .clip(true)
-          .border({ width: 0.8, color: $r('app.color.nav_glass_stroke') })
-          .shadow({ radius: 20, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
-
-        // 右侧独立圆形「＋ 添加订阅」，材质与描边跟胶囊完全一致
-        Stack() {
-          Text('＋').fontSize(24).fontWeight(FontWeight.Medium).fontColor($r('app.color.tab_selected'))
-            .textAlign(TextAlign.Center).width('100%').height('100%').includeFontPadding(false)
         }
-        .width(56).height(56).borderRadius(28)
+        .width(this.capsuleW).height(60).padding(4).borderRadius(30)
         .backgroundColor(Color.Transparent)
         .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
         .clip(true)
         .border({ width: 0.8, color: $r('app.color.nav_glass_stroke') })
         .shadow({ radius: 20, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
-        .onClick(() => this.openPicker());
+        .animation({ duration: 220, curve: Curve.EaseOut })
+
+        // 右侧独立圆形「＋ 添加订阅」：只在首页出现，与胶囊共用材质
+        if (this.showFab) {
+          Stack() {
+            Text('＋').fontSize(24).fontWeight(FontWeight.Medium).fontColor($r('app.color.tab_selected'))
+              .textAlign(TextAlign.Center).width('100%').height('100%').includeFontPadding(false)
+          }
+          .width(56).height(56).borderRadius(28)
+          .backgroundColor(Color.Transparent)
+          .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
+          .clip(true)
+          .border({ width: 0.8, color: $r('app.color.nav_glass_stroke') })
+          .shadow({ radius: 20, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
+          .transition(TransitionEffect.OPACITY.animation({ duration: 200 }))
+          .onClick(() => this.openPicker())
+        }
       }
+      .width('100%').padding({ left: 16, right: 16 })
       .margin({ bottom: 18 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%')
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);

@@ -1,4 +1,6 @@
 import { router } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { display } from '@kit.ArkUI';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
@@ -18,6 +20,7 @@ import { AppStore } from '../state/AppStore';
 @ComponentV2
 struct PresetPickerPage {
   @Local keyword: string = '';
+  @Local safeTop: number = 0;
   @Local activeIndex: number = 0;
   @Local store: AppStore = AppStore.getInstance();
   private categories: string[] = ['影视', '音乐', 'AI', '云存储', '购物', '社交', '游戏', '学习', '出行'];
@@ -167,6 +170,7 @@ struct PresetPickerPage {
   private pollTimer: number = -1;
 
   aboutToAppear(): void {
+    this.initSafeTop();
     // 本机 Scroll/List 的 onScroll、onDidScroll、onScrollIndex、onVisibleAreaChange 都不回调，
     // 只能用定时器轮询滚动偏移来驱动标签高亮（200ms 一次，开销可忽略）
     this.pollTimer = setInterval(() => {
@@ -184,6 +188,18 @@ struct PresetPickerPage {
     }
   }
 
+  /** 状态栏高度（vp）：整窗模式下手动补安全区，防止标题/返回键压到状态栏 */
+  private initSafeTop(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
+        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
+    } catch (error) {
+      console.error('读取状态栏高度异常:', JSON.stringify(error));
+    }
+  }
+
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
@@ -193,7 +209,7 @@ struct PresetPickerPage {
         Text('‹').fontSize(28).fontColor($r('app.color.text_primary')).maxLines(1)
           .onClick(() => router.back())
         Text('添加订阅').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
-      }.width('100%').padding({ top: 8, bottom: 10, left: 18, right: 18 })
+      }.width('100%').padding({ top: this.safeTop + 8, bottom: 10, left: 18, right: 18 })
 
       // 搜索框
       Row({ space: 8 }) {
