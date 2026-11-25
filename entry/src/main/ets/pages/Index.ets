@@ -214,24 +214,29 @@ struct Index {
         SettingsPage()
       }
     }.barHeight(0).width('100%').height('100%').onChange((index: number) => { this.store.navTab = index; })
-      // 底部导航：照参考图（iOS 26 液态玻璃）——胶囊玻璃底 + 图标在上文字在下 + 选中项是高光圆角块
-      Row({ space: 4 }) {
-        ForEach([{ icon: '⌂', label: '首页' }, { icon: '▦', label: '统计' }, { icon: '◎', label: '设置' }],
-          (item: Record<string, string>, index: number) => {
-            Column({ space: 2 }) {
-              Text(item.icon).fontSize(19).maxLines(1)
-                .fontColor(this.store.navTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
-              Text(item.label).fontSize(10).maxLines(1)
-                .fontColor(this.store.navTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
-            }
-            .layoutWeight(1).height(48).justifyContent(FlexAlign.Center)
-            .borderRadius(16)
-            .backgroundColor(this.store.navTab === index ? $r('app.color.nav_selected') : Color.Transparent)
-            .border({ width: this.store.navTab === index ? 0.8 : 0, color: $r('app.color.glass_stroke') })
-            .onClick(() => this.switchTab(index));
-          }, (item: Record<string, string>) => item.label);
+      // 底部导航：照参考图 —— 选中块「占满整个格子」+ 切换时滑块滑动
+      Stack({ alignContent: Alignment.Start }) {
+        // 滑块（跟着 navTab 平移，动画 260ms）
+        Row()
+          .width(76).height(48).borderRadius(16)
+          .backgroundColor(this.store.navTab < 0 ? '#00000000' : $r('app.color.nav_selected'))
+          .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+          .translate({ x: this.store.navTab * 76 })
+          .animation({ duration: 260, curve: Curve.EaseOut })
+        Row() {
+          ForEach([{ icon: '⌂', label: '首页' }, { icon: '▦', label: '统计' }, { icon: '◎', label: '设置' }],
+            (item: Record<string, string>, index: number) => {
+              Column({ space: 2 }) {
+                Text(item.icon).fontSize(19).maxLines(1)
+                  .fontColor(this.store.navTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
+                Text(item.label).fontSize(10).maxLines(1)
+                  .fontColor(this.store.navTab === index ? $r('app.color.accent') : $r('app.color.text_secondary'))
+              }
+              .width(76).height(48).justifyContent(FlexAlign.Center)
+              .onClick(() => this.switchTab(index));
+            }, (item: Record<string, string>) => item.label);
+        }.width(228)
       }.width(240).height(60).padding(6).borderRadius(30)
-        // 方案 B：鸿蒙系统原生自适应材质（TabBar 级），先把毛玻璃用在底部导航栏
         .backgroundColor(Color.Transparent)
         .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
           colorMode: ThemeColorMode.SYSTEM,
