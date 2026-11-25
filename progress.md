@@ -1364,3 +1364,14 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
    - 松手时 `target = round(touch.x / tabW)` 直接 `applyTab(target)`，页面与高亮由同一个 navTab 驱动，杜绝错位
 4. **按压小高光**：右上角「＋」与首页币种按钮都加了按下时的径向蓝光（180ms 淡出）；设置页开关暂用系统 Toggle 自带反馈
 真机截图：右上角＋与标题同排、底栏居中无滑块、滑动时蓝光跟手（中途截图可见光晕落在「设置」位置）✅
+
+## 2026-11-26 00:47-00:57 底栏精修（悬浮岛比例 + 系统 SymbolGlyph + 玻璃质感）
+1. **收窄胶囊**：宽度 `max(240, min(256, 屏宽*0.66))`（本机约 256vp），高 60、圆角 30、左右内边距 12，水平居中 → 形成悬浮岛比例
+2. **图标换系统 SymbolGlyph**：字号 23fp、文字 11fp、间距 3vp
+   - 首页 `sys.symbol.house` / `house_fill`
+   - 统计 `sys.symbol.ranking` / `ranking_fill`（该 SDK 的 sys.symbol 里没有 chart_pie，已核实：`chart/pie/bar` 均无，ranking 是最接近的图表图标）
+   - 设置 `sys.symbol.gearshape` / `gearshape_fill`
+   - 选中实心+亮蓝 `#3B82F6`，未选中线框+中灰 `#8E8E93`
+3. **玻璃质感**：`backgroundEffect({ radius: 36, saturation: 1.5, color: nav_glass_fill })`，深色 `#59181A24`、浅色 `#59FFFFFF`；描边 0.7 `#22FFFFFF`；阴影 radius 18
+4. **光晕**：半径收到 60vp（150→120 宽），跟手平移、松手 220ms 熄灭；松手仍以 `round(x/tabW)` 锁定页面索引
+真机截图：胶囊明显收窄居中、三图标风格统一（实心房子/柱状/齿轮）、滑动时蓝光柔和包裹图标 ✅

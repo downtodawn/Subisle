@@ -117,6 +117,20 @@ struct Index {
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
   /** 新增订阅：先进「选服务」页（搜索 → 分类 → 自定义 → 再填信息） */
+  /** 底部导航单个 Tab：系统 SymbolGlyph 图标（选中实心/未选中线框）+ 11fp 文字 */
+  @Builder
+  navItem(label: string, iconLine: Resource, iconFill: Resource, index: number) {
+    Column({ space: 3 }) {
+      SymbolGlyph(this.store.navTab === index ? iconFill : iconLine)
+        .fontSize(23)
+        .fontColor([this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected')])
+      Text(label).fontSize(11).maxLines(1)
+        .fontColor(this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected'))
+    }
+    .width(this.tabW).height(52).justifyContent(FlexAlign.Center)
+    .onClick(() => this.applyTab(index));
+  }
+
   /** 手指位置 → 滑块 x（让手指落在 Tab 中央，并限制在有效区间） */
   private moveIndicator(localX: number): void {
     const x: number = localX - this.tabW / 2;
@@ -130,9 +144,9 @@ struct Index {
     this.navIndicatorX = this.store.navTab * this.tabW;
   }
 
-  /** 胶囊宽度：三个页面都固定为「屏宽 - 左右各 20」，水平居中 */
+  /** 胶囊宽度：屏宽约 66%，收在 240~256vp（精致悬浮岛比例），水平居中 */
   private calcCapsuleW(): number {
-    return Math.min(this.screenW - 40, 960);
+    return Math.max(240, Math.min(256, this.screenW * 0.66));
   }
 
   private applyTab(index: number): void {
@@ -269,37 +283,29 @@ struct Index {
         SettingsPage()
       }
     }.barHeight(0).width('100%').height('100%').onChange((index: number) => { if (index !== this.store.navTab) this.store.navTab = index; })
-      // 底部毛玻璃胶囊：固定宽度水平居中，内部只有图标/文字 + 跟手光晕（无滑块/无圆钮）
+      // 底部毛玻璃胶囊：收窄为「悬浮岛」（240~256vp），内部仅系统 SymbolGlyph 图标 + 文字 + 跟手光晕
       Stack({ alignContent: Alignment.Start }) {
-        // 跟手光晕：手指按下/拖动时以触点为中心亮起，松手淡出
+        // 跟手光晕（羽化半径约 60vp，松手 220ms 熄灭）
         Row()
-          .width(150).height(60).borderRadius(30)
-          .radialGradient({ center: ['50%', '50%'], radius: 75,
+          .width(120).height(60).borderRadius(30)
+          .radialGradient({ center: ['50%', '50%'], radius: 60,
             colors: [['#663B82F6', 0], ['#263B82F6', 0.55], ['#003B82F6', 1]] })
-          .translate({ x: this.glowX - 75 })
+          .translate({ x: this.glowX - 60 })
           .opacity(this.glowOn ? 1 : 0)
           .animation({ duration: 220, curve: Curve.EaseOut })
           .hitTestBehavior(HitTestMode.None)
 
         Row() {
-          ForEach([{ icon: '⌂', label: '首页' }, { icon: '▦', label: '统计' }, { icon: '◎', label: '设置' }],
-            (item: Record<string, string>, index: number) => {
-              Column({ space: 2 }) {
-                Text(item.icon).fontSize(19).maxLines(1)
-                  .fontColor(this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected'))
-                Text(item.label).fontSize(10).maxLines(1)
-                  .fontColor(this.store.navTab === index ? $r('app.color.tab_selected') : $r('app.color.tab_unselected'))
-              }
-              .width(this.tabW).height(52).justifyContent(FlexAlign.Center)
-              .onClick(() => this.applyTab(index));
-            }, (item: Record<string, string>) => item.label);
+          this.navItem('首页', $r('sys.symbol.house'), $r('sys.symbol.house_fill'), 0)
+          this.navItem('统计', $r('sys.symbol.ranking'), $r('sys.symbol.ranking_fill'), 1)
+          this.navItem('设置', $r('sys.symbol.gearshape'), $r('sys.symbol.gearshape_fill'), 2)
         }
-        .width(this.capsuleW - 8)
+        .width(this.capsuleW - 24)
         .onTouch((event: TouchEvent) => {
           const touch = event.touches[0];
           if (touch === undefined) return;
           if (event.type === TouchType.Down || event.type === TouchType.Move) {
-            this.glowX = touch.x;
+            this.glowX = touch.x + 12;
             this.glowOn = true;
           } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
             const target: number = Math.max(0, Math.min(2, Math.round(touch.x / this.tabW)));
@@ -307,12 +313,12 @@ struct Index {
           }
         })
       }
-      .width(this.capsuleW).height(60).padding(4).borderRadius(30)
+      .width(this.capsuleW).height(60).padding({ left: 12, right: 12, top: 4, bottom: 4 }).borderRadius(30)
       .backgroundColor(Color.Transparent)
-      .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
+      .backgroundEffect({ radius: 36, saturation: 1.5, brightness: 1.0, color: $r('app.color.nav_glass_fill') })
       .clip(true)
-      .border({ width: 0.8, color: $r('app.color.nav_glass_stroke') })
-      .shadow({ radius: 20, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
+      .border({ width: 0.7, color: $r('app.color.nav_glass_stroke') })
+      .shadow({ radius: 18, color: $r('app.color.nav_glass_shadow'), offsetY: 6 })
       .margin({ bottom: 18 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%')
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);

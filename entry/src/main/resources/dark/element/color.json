@@ -94,11 +94,11 @@
     },
     {
       "name": "nav_glass_fill",
-      "value": "#66181A20"
+      "value": "#59181A24"
     },
     {
       "name": "nav_glass_stroke",
-      "value": "#29FFFFFF"
+      "value": "#22FFFFFF"
     },
     {
       "name": "nav_glass_shadow",
