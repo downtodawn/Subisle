@@ -1,7 +1,7 @@
 import { notificationManager } from '@kit.NotificationKit';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { common } from '@kit.AbilityKit';
-import { SubscriptionItem } from '../data/dao/SubscriptionDao';
+import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { SettingsManager } from '../data/SettingsManager';
 
@@ -20,6 +20,19 @@ export class NotificationService {
   static async cancel(subscriptionId: number): Promise<void> {
     try { await reminderAgentManager.cancelReminder(NotificationService.REMINDER_PREFIX + subscriptionId); }
     catch (_error) { /* 提醒可能尚未登记 */ }
+  }
+
+  /** 取消所有由本 App 登记的提醒（清空数据 / 批量删除时用，否则删了订阅还会弹提醒） */
+  static async cancelAll(context: common.Context): Promise<void> {
+    try {
+      const subs: SubscriptionItem[] = await SubscriptionDao.getAll(context);
+      for (const sub of subs) {
+        try { await reminderAgentManager.cancelReminder(NotificationService.REMINDER_PREFIX + sub.id); }
+        catch (error) { /* 该订阅可能本来就没登记 */ }
+      }
+    } catch (error) {
+      console.error('批量取消提醒失败:', JSON.stringify(error));
+    }
   }
 
   static async schedule(context: common.UIAbilityContext, sub: SubscriptionItem): Promise<void> {

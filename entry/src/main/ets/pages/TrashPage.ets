@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
+import { NotificationService } from '../service/NotificationService';
 import { AppStore } from '../state/AppStore';
 import { CURRENCIES, CurrencyInfo, formatAmount } from '../data/Currencies';
 import { LocalDateLite } from '../utils/LocalDateLite';
@@ -85,7 +86,11 @@ struct TrashPage {
   private async purge(id: number): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    try { await SubscriptionDao.purge(this.context(), id); await this.store.reloadAll(); await this.load(); }
+    try {
+      await NotificationService.cancel(id);
+      await SubscriptionDao.purge(this.context(), id);
+      await this.store.reloadAll(); await this.load();
+    }
     finally { this.busy = false; }
   }
 
@@ -102,7 +107,11 @@ struct TrashPage {
   private async purgeAll(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    try { await SubscriptionDao.purgeAll(this.context()); await this.store.reloadAll(); await this.load(); }
+    try {
+      await NotificationService.cancelAll(this.context());
+      await SubscriptionDao.purgeAll(this.context());
+      await this.store.reloadAll(); await this.load();
+    }
     finally { this.busy = false; }
   }
 

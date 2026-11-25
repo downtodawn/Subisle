@@ -61,6 +61,15 @@ export class Billing {
     return sub.amount * Billing.YEAR_DAYS / (count * days);
   }
   static periodCost(sub: SubscriptionItem, period: SummaryPeriod): number {
+    // 分期：已还清就是 0；没还清时「年成本」不能超过剩余应还金额（否则分期结束后还在算钱）
+    if (sub.isInstallment) {
+      if (Installments.isFinished(sub)) return 0;
+      const remaining: number = Installments.summary(sub).remainingAmount;
+      const base: number = sub.amount > 0 ? sub.amount : 0;
+      if (period === 'MONTH') return Math.min(base, remaining);
+      if (period === 'YEAR') return Math.min(base * 12, remaining);
+      return Math.min(base * 7, remaining);
+    }
     const count = sub.cycleCount > 0 ? sub.cycleCount : 1;
     const yearly = sub.cycleUnit === 'MONTH' ? sub.amount * 12 / count :
       (sub.cycleUnit === 'YEAR' ? sub.amount / count : Billing.yearlyCost(sub));

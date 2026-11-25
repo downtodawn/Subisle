@@ -8,6 +8,7 @@ import { RatesManager } from '../data/RatesManager';
 import { AppStore } from '../state/AppStore';
 import { notificationManager } from '@kit.NotificationKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
+import { NotificationService } from '../service/NotificationService';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 
 @ComponentV2
@@ -173,6 +174,8 @@ export struct SettingsPage {
   }
   private async clearData(): Promise<void> {
     try {
+      // 先撤掉所有提醒，避免删了订阅还在弹通知
+      await NotificationService.cancelAll(this.context());
       const db = await DatabaseHelper.getStore(this.context());
       // 订阅、账单、充值一起清，否则统计会继续显示旧账单
       await db.executeSql('DELETE FROM subscriptions;');
