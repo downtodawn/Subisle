@@ -67,6 +67,9 @@ struct PresetPickerPage {
     }
   }
 
+  /** 每个分类胶囊的横向 x（用于让顶部标签栏自动滑动到当前分类） */
+  private chipX: Map<number, number> = new Map<number, number>();
+
   /** 各分区在内容容器里的真实 y 坐标（onAreaChange 实测，用于精确跳转） */
   private sectionY: Map<number, number> = new Map<number, number>();
 
@@ -105,7 +108,13 @@ struct PresetPickerPage {
     if (index > maxIndex) index = maxIndex;
     if (index === this.activeIndex) return;
     this.activeIndex = index;
-    try { this.tabScroller.scrollToIndex(index, true, ScrollAlign.CENTER); } catch (error) { }
+    // 让顶部标签栏自动滑到当前分类（Scroll 没有 scrollToIndex，用实测 x 做 scrollTo）
+    const chipPosition: number | undefined = this.chipX.get(index);
+    if (chipPosition !== undefined) {
+      const target: number = Math.max(0, chipPosition - 120);
+      try { this.tabScroller.scrollTo({ xOffset: target, yOffset: 0, animation: true }); }
+      catch (error) { console.error('标签栏滑动失败:', JSON.stringify(error)); }
+    }
   }
 
   private jumpTo(index: number): void {
@@ -206,9 +215,14 @@ struct PresetPickerPage {
         Scroll(this.tabScroller) {
           Row() {
             ForEach(this.tabs(), (title: string, index: number) => {
-              CategoryChip({
-                title: title, count: this.countOf(title), active: this.activeIndex === index,
-                onTap: () => { this.keyword = ''; this.jumpTo(index); }
+              Row() {
+                CategoryChip({
+                  title: title, count: this.countOf(title), active: this.activeIndex === index,
+                  onTap: () => { this.keyword = ''; this.jumpTo(index); }
+                })
+              }.onAreaChange((oldArea: Area, newArea: Area) => {
+                const x: number = Number(newArea.position.x);
+                if (!Number.isNaN(x)) this.chipX.set(index, x);
               })
             }, (title: string) => title)
           }.padding({ left: 18, right: 18 })

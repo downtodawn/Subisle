@@ -1148,3 +1148,9 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 最终方案：`setInterval(200ms)` 轮询 `scroller.currentOffset().yOffset` + `onAreaChange` 记录每个分区真实布局 y
   → 手动滑动时标签自动高亮，点标签也精确跳转
 - 用户录屏确认「正常了」✅
+
+## 2026-11-25 08:22 标签栏自动跟随（用户要求）
+- 问题：滚动/点击后内容对了，但顶部标签栏还停在最左边，得自己再拖过去
+- 修复：每个分类胶囊用 `onAreaChange` 记录自身 x 坐标；`syncActive()` 里 `tabScroller.scrollTo({ xOffset: chipX-120, animation: true })`
+  （Scroll 没有 scrollToIndex，原来的调用是无效的）
+- 真机验证：滑到「出行」分区时，标签栏自动右移，「出行 8」紫色高亮且完整可见 ✅
