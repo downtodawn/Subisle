@@ -66,6 +66,8 @@ struct EditPage {
   @Local balanceValue: number = 0;
   @Local topUps: TopUpItem[] = [];
   @Local topUpText: string = '';
+  /** 保存中：防止连点导致同一条订阅被插入多次 */
+  @Local saving: boolean = false;
   /** 用户选的扣款日（epochDay），0 表示未选（用默认推算） */
   @Local nextBillingEpoch: number = 0;
   private item: SubscriptionItem = new SubscriptionItem();
@@ -259,10 +261,12 @@ struct EditPage {
   }
 
   private async save(): Promise<void> {
+    if (this.saving) return;   // 上一次还没存完，忽略这次点击
     if (this.name.trim().length === 0) {
       promptAction.showToast({ message: '请先填写订阅名称' });
       return;
     }
+    this.saving = true;
     const today = LocalDateLite.today();
     const count = Math.max(1, Number(this.cycleCountText) || 1);
     this.item.name = this.name.trim();
@@ -272,7 +276,7 @@ struct EditPage {
       const principal = Math.max(0, Number(this.instPrincipalText) || 0);
       const terms = Math.max(1, Math.min(360, Math.floor(Number(this.instTermsText) || 1)));
       const rate = Math.max(0, Number(this.instRateText) || 0);
-      const first = this.instFirstText.trim().length > 0 ? (Number(this.instFirstText) || 0) : null;
+      const first: number | null = null;   // 不再支持首期自定义，统一按本金均摊，避免总额被算高
       const parts = Installments.parts(principal, terms, rate, this.instMethod as InstallmentMethod, 1, 'MONTH', 2, first);
       this.item.instPrincipal = principal;
       this.item.instTerms = terms;
@@ -343,6 +347,9 @@ struct EditPage {
       router.back();
     } catch (e) {
       console.error('保存订阅失败:', JSON.stringify(e));
+      promptAction.showToast({ message: '保存失败，请重试' });
+    } finally {
+      this.saving = false;
     }
   }
 
@@ -436,15 +443,18 @@ struct EditPage {
                       .onClick(() => { this.instMethod = opt.v; this.refreshInstPreview(); });
                   }, (opt: Record<string, string>) => opt.v)
               }.width('100%').margin({ top: 4 })
-              TextInput({ text: this.instFirstText, placeholder: '首期金额（可选，留空则按均摊）' }).type(InputType.Number)
-                .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width('100%')
-                .onChange((v: string) => { this.instFirstText = v; this.refreshInstPreview(); })
               if (this.instPreview.length > 0) {
                 Text(this.instPreview).fontSize(12).fontColor($r('app.color.accent')).width('100%').maxLines(2).textAlign(TextAlign.Start);
               }
             }
             this.sectionTitle('金额与币种')
-            TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.amountText = value; })
+            if (this.kind === 'INSTALLMENT') {
+              // 分期不需要手填金额：由本金/期数/利率/方式算出来，避免「填了首期导致总额翻倍」的误解
+              Text(`每期金额：${this.instPreview.length > 0 ? this.instPreview : '请先填写本金与期数'}`)
+                .fontSize(12).fontColor($r('app.color.accent')).width('100%').maxLines(2).textAlign(TextAlign.Start)
+            } else {
+              TextInput({ text: this.amountText, placeholder: '0.00' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).onChange((value: string) => { this.amountText = value; })
+            }
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(CURRENCIES, (currencyInfo: CurrencyInfo) => {
                 Text(currencyInfo.code).fontSize(13).fontColor(this.currency === currencyInfo.code ? $r('app.color.text_on_accent') : $r('app.color.text_primary')).backgroundColor(this.currency === currencyInfo.code ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, top: 4, bottom: 4 }).maxLines(1).onClick(() => { this.currency = currencyInfo.code; });

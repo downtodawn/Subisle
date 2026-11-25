@@ -30,6 +30,15 @@ export struct SummaryHeader {
     const total = this.items.reduce((sum: number, row: SubscriptionItem) => sum + this.monthly(row), 0);
     return total <= 0 ? 0 : this.monthly(item) / total * 100;
   }
+  /** 前 3 名以外的合计占比（避免百分比加起来不到 100% 让人困惑） */
+  private othersShare(): number {
+    const top = this.ranked();
+    const total = this.items.reduce((sum: number, row: SubscriptionItem) => sum + this.monthly(row), 0);
+    if (total <= 0) return 0;
+    const topSum = top.reduce((sum: number, row: SubscriptionItem) => sum + this.monthly(row), 0);
+    return Math.max(0, (total - topSum) / total * 100);
+  }
+
   private color(item: SubscriptionItem): string { return `#${(item.color >>> 0).toString(16).slice(-6)}`; }
   private future30(): number {
     // 含「今天 +30 天」这一档：下次扣款正好 30 天后时也要算进来
@@ -70,14 +79,23 @@ export struct SummaryHeader {
           Column().layoutWeight(this.monthly(item)).height(8).borderRadius(4).backgroundColor(this.color(item));
         }, (item: SubscriptionItem) => `${item.id}_${item.currency}_${item.amount}_${item.cycleCount}_${item.cycleUnit}`);
       }.width('100%').height(8).backgroundColor('#FFFFFF').opacity(0.18).borderRadius(4)
-      Row({ space: 10 }) {
+      // 两列换行：订阅多了也不会把后面的挤成 0 宽（原来 4 条时最后一条看不见）
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
         ForEach(this.ranked(), (item: SubscriptionItem) => {
           Row({ space: 3 }) {
             Text('●').fontSize(9).fontColor(this.color(item)).maxLines(1);
-            Text(item.name).fontSize(10).fontColor('#FFFFFF').maxLines(1);
+            Text(item.name).fontSize(10).fontColor('#FFFFFF').maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
             Text(`${Math.round(this.share(item))}%`).fontSize(10).fontColor('#FFFFFF').maxLines(1);
-          }.layoutWeight(1);
+          }.width('50%').padding({ top: 1, bottom: 1 });
         }, (item: SubscriptionItem) => `${item.id}_${item.name}`);
+        if (this.items.length > 3) {
+          Row({ space: 3 }) {
+            Text('●').fontSize(9).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
+            Text('其他').fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
+            Text(`${Math.round(this.othersShare())}%`).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
+          }.width('50%').padding({ top: 1, bottom: 1 });
+        }
       }.width('100%')
       Row({ space: 5 }) {
         Column({ space: 3 }) {
