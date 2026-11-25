@@ -71,6 +71,18 @@
     {
       "name": "glass_stroke_nav",
       "value": "#24FFFFFF"
+    },
+    {
+      "name": "glow_1",
+      "value": "#3D6D28D9"
+    },
+    {
+      "name": "glow_2",
+      "value": "#2E0E7490"
+    },
+    {
+      "name": "glow_3",
+      "value": "#331B1430"
     }
   ]
 }

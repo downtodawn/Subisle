@@ -7,6 +7,7 @@ import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { SummaryPeriod, SettingsManager, SortOrder } from '../data/SettingsManager';
 import { SummaryHeader } from '../components/SummaryHeader';
 import { SubscriptionCard } from '../components/SubscriptionCard';
+import { GlassBackdrop } from '../components/GlassBackdrop';
 import { RenewalProcessor } from '../domain/RenewalProcessor';
 import { RenewalRuntime } from '../service/RenewalRuntime';
 import { StatsPage } from './StatsPage';
@@ -144,6 +145,7 @@ struct Index {
   private switchTab(index: number): void { this.store.navTab = index; this.tabsController.changeIndex(index); }
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
+    GlassBackdrop()
     Tabs({ index: this.store.navTab, controller: this.tabsController }) {
       TabContent() {
       Scroll() {
@@ -231,7 +233,6 @@ struct Index {
         .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 })
         .shadow({ radius: 16, color: '#1F2937', offsetY: 5 }).margin({ bottom: 16 }).alignSelf(ItemAlign.Center);
     }.width('100%').height('100%')
-      .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }
 

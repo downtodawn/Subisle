@@ -1253,3 +1253,17 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 删除周末任务 `schedule-e35e3da2`（连同已删的每小时任务，现在**没有任何定时自动任务**）
 - 新的协作方式：用户说「开始/要定时」时才恢复；平时不主动改代码、不主动装机
 - 项目状态：功能项基本验完，只剩「用户出问题报告 → 修 → 最后做毛玻璃」
+
+## 2026-11-25 22:10-22:25 毛玻璃按「鸿蒙原生材质规范」重做（第一批）
+用户要求：毛玻璃放最后、现在先做；规范 4 条（禁 .blur / 悬浮栏 Stack 叠层 + 底层弥散光斑 / 高光描边 + 柔和阴影 / backgroundEffect 或 COMPONENT_THIN）
+
+### 改造内容
+1. **新增 `components/GlassBackdrop.ets`**：页面底层 = 线性渐变 + 3 团低饱和径向光斑（`radialGradient`，不用 .blur()）
+   新增颜色：`glow_1/2/3`（浅色淡紫/淡青/淡粉，深色深紫/墨青/暗紫）
+2. **接入页面**：首页 / 统计 / 设置 / 选服务页（Stack + GlassBackdrop 铺底），编辑页去掉不透明 bg_page，垃圾桶与批量提醒页改透明底
+3. 卡片沿用 `backgroundEffect({ radius: 36, saturation: 1.5, color: glass_fill })` + `clip(true)` + 0.8 高光描边（浅 #B3FFFFFF / 深 #26FFFFFF）+ 柔和投影（浅 #2E000000 / 深 #40000000）
+4. 底部导航保持方案 B：`backgroundBlurStyle(BlurStyle.COMPONENT_THIN, { colorMode: SYSTEM, adaptiveColor: DEFAULT })`
+
+### 状态
+- 编译 BUILD SUCCESSFUL，已 install
+- ⚠️ 装机时用户正在全屏玩游戏（横屏），**未做视觉验证**；等他退出游戏再截图确认浅色/深色观感

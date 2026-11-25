@@ -2,6 +2,7 @@ import { router } from '@kit.ArkUI';
 import { display } from '@kit.ArkUI';
 import { PRESET_APPS, PresetApp } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
+import { GlassBackdrop } from '../components/GlassBackdrop';
 import { AppStore } from '../state/AppStore';
 
 /**
@@ -184,7 +185,9 @@ struct PresetPickerPage {
   }
 
   build() {
-    Column() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      GlassBackdrop()
+      Column() {
       // 顶部：返回 + 标题
       Row({ space: 12 }) {
         Text('‹').fontSize(28).fontColor($r('app.color.text_primary')).maxLines(1)
@@ -289,10 +292,10 @@ struct PresetPickerPage {
       .layoutWeight(1)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
-
+      }
+      .width('100%').height('100%')
     }
     .width('100%').height('100%')
-    .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

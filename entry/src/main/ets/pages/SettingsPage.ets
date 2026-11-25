@@ -10,6 +10,7 @@ import { notificationManager } from '@kit.NotificationKit';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { NotificationService } from '../service/NotificationService';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
+import { GlassBackdrop } from '../components/GlassBackdrop';
 
 @ComponentV2
 export struct SettingsPage {
@@ -190,7 +191,9 @@ export struct SettingsPage {
     }
   }
   build() {
-    Scroll() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      GlassBackdrop()
+      Scroll() {
     Column({ space: 12 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
 
@@ -305,8 +308,9 @@ export struct SettingsPage {
     }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 100, left: 20, right: 20 })
     }
     .width('100%').height('100%')
-    .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
+    }
+    .width('100%').height('100%')
     .bindContentCover(this.showCalendarDiagnosis, this.diagnosisOverlay(), {
       modalTransition: ModalTransition.DEFAULT,
       onDisappear: () => { this.showCalendarDiagnosis = false; }

@@ -7,6 +7,7 @@ import { RateTable, RatesManager } from '../data/RatesManager';
 import { PaymentDao } from '../data/dao/PaymentDao';
 import { PaymentItem } from '../data/models/PaymentItem';
 import { formatAmount } from '../data/Currencies';
+import { GlassBackdrop } from '../components/GlassBackdrop';
 
 function statsRates(): RateTable {
   return RatesManager.getInstance().current;
@@ -314,7 +315,9 @@ export struct StatsPage {
   }
 
   build() {
-    Scroll() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      GlassBackdrop()
+      Scroll() {
       Column({ space: 12 }) {
         // 顶部：分段胶囊（月/年）居左 + 月份切换
         Row() {
@@ -429,7 +432,8 @@ export struct StatsPage {
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 40, bottom: 120, left: 18, right: 18 })
     }.width('100%').height('100%')
-      .linearGradient({ angle: 155, colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.bg_grad_bottom'), 1]] })
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    }
+    .width('100%').height('100%')
   }
 }
