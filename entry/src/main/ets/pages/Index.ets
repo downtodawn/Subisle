@@ -28,8 +28,8 @@ struct Index {
   private tabsController: TabsController = new TabsController();
 
   aboutToAppear(): void {
-    const params = router.getParams() as CategoryRouteParams;
-    if (params !== undefined && params.category !== undefined) this.categoryFilter = params.category;
+    const params = router.getParams() as CategoryRouteParams | undefined;
+    if (params !== undefined && params !== null && params.category !== undefined) this.categoryFilter = params.category;
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.store.init(context);
     this.loadSort();

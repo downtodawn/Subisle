@@ -1115,3 +1115,30 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 · 说明：数据正常（5 subs / 5 payments / 2 条在回收站，无重复账单）；唯一索引要等 App 真启动后才建
 · 遗留：A~F 共 13 项待解锁后真机验证；选服务页标签高亮待裁决
 · 下一步：09:00-12:00 为高峰（全价），按规则不自动干活；下一次可干活窗口 12:00-14:00
+
+## 2026-11-25 08:00-08:20 真机回归（用户解锁，App 可运行）
+### 🐞 发现并修掉一个真崩溃（P0）
+- 现象：首页「＋」→ 自定义订阅 → **App 直接闪退**（返回桌面，进程消失）
+- 日志：`TypeError: Cannot load property of null or undefined at EditPage.aboutToAppear(EditPage.ets:77)`
+- 根因：`router.getParams()` 在无参数时返回 **undefined**（不是 null），原代码只判了 `!== null`
+- 修复：EditPage 统一转成 `{}` 再用；Index 的 getParams 同步加固。真机复验：自定义订阅页正常打开 ✅
+
+### ✅ 真机验证通过
+| 项 | 结果 |
+|---|---|
+| A1 彻底删除清孤儿数据 | ✅ 临时订阅 zztest（含 1 条账单）永久删除后：subscriptions=0、payments=0 |
+| A4 唯一索引 | ✅ 启动后 `idx_payments_sub_day` 已存在 |
+| C2 编辑保存立即刷新 | ✅ 改名 ChatGPT PlusX → 首页卡片+汇总条同时更新（顺带修了 SummaryHeader 的 ForEach key，之前汇总条不刷新） |
+| C3 新建订阅+账单同步 | ✅ 新建 zztest ¥1 → 自动生成当天账单 |
+| C1 空名称保存 | ✅ 不崩溃、不跳转（Toast 太快未截到） |
+| D2 点分类标签跳转 | ✅ 点「音乐」→ 内容精确滚到「音乐 8」且标签高亮（用 onAreaChange 实测坐标 + scrollTo 实现） |
+| F3 图例跳首页筛选 | ✅ 统计页点「游戏」→ 首页出现「✕ 分类:游戏」，列表只剩火影月卡 |
+| E2 深色毛玻璃 | ✅ 深色下卡片高光描边+投影清晰 |
+| C4 余额抵扣入口 | ✅ 支付方式新增「余额抵扣」（BALANCE） |
+
+### ⚠️ 仍未解决（已停手）
+- 「滚动时标签自动高亮」：`List.onScrollIndex / onScroll / onDidScroll / onVisibleAreaChange / Scroll.onScroll` 全部试过，本机都不回调驱动 UI；现改为**点击标签跳转+高亮**（稳定可用）。要继续做只能换 `Tabs` 方案。
+
+### 收尾
+- 清掉测试数据 zztest（已永久删除）；当前数据：3 条有效订阅 + 2 条在回收站
+- 手机恢复：性能模式关、息屏 2 分钟

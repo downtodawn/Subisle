@@ -67,11 +67,14 @@ struct PresetPickerPage {
     }
   }
 
+  /** 各分区在内容容器里的真实 y 坐标（onAreaChange 实测，用于精确跳转） */
+  private sectionY: Map<number, number> = new Map<number, number>();
+
   // 估算行高（vp）：器格 88 / 分区标题 26 / 分区间距 14 / 自定义 banner 78
-  private readonly ROW_H: number = 88;
-  private readonly TITLE_H: number = 26;
+  private readonly ROW_H: number = 104;
+  private readonly TITLE_H: number = 34;
   private readonly SECTION_GAP: number = 14;
-  private readonly BANNER_H: number = 78;
+  private readonly BANNER_H: number = 96;
 
   private rowsOf(section: string): number {
     return Math.ceil(this.listOf(section).length / 4);
@@ -108,8 +111,21 @@ struct PresetPickerPage {
   private jumpTo(index: number): void {
     this.activeIndex = index;
     this.jumping = true;
-    this.scroller.scrollToIndex(index, true, ScrollAlign.START);
-    setTimeout(() => { this.jumping = false; }, 500);
+    const list: string[] = this.sections();
+    let offset: number = 0;
+    const measured: number | undefined = this.sectionY.get(index);
+    if (measured !== undefined) {
+      offset = measured;
+    } else {
+      for (let i = 0; i < index && i < list.length; i++) offset += this.heightOf(list[i], i);
+    }
+    try { this.scroller.scrollTo({ xOffset: 0, yOffset: offset, animation: true }); }
+    catch (error) { console.error('滚动到分区失败:', JSON.stringify(error)); }
+    // 动画期间滚动事件会不断回写 activeIndex（会把高亮打回「全部」），这里锁到动画结束再落定
+    setTimeout(() => {
+      this.activeIndex = index;
+      this.jumping = false;
+    }, 800);
   }
 
   private goCustom(): void {
@@ -225,9 +241,10 @@ struct PresetPickerPage {
             .width('100%').padding({ left: 18, right: 18 })
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 14 })
-            .onVisibleAreaChange([0.35, 0.36], (isVisible: boolean, currentRatio: number) => {
-              // 某分区大半进入视口 → 点亮对应标签（本机 List/Scroll 的滚动回调不触发，用可见性判断）
-              if (isVisible && currentRatio >= 0.35) this.syncActive(index);
+            .onAreaChange((oldArea: Area, newArea: Area) => {
+              // 记录布局坐标，供标签跳转精确定位
+              const y: number = Number(newArea.position.y);
+              if (!Number.isNaN(y)) this.sectionY.set(index, y);
             })
         }, (section: string) => section)
         // 底部撑高：保证最后一个分区也能滚到顶部，标签才会跟着亮
@@ -238,10 +255,6 @@ struct PresetPickerPage {
       .layoutWeight(1)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
-      .onScroll((xOffset: number, yOffset: number) => {
-        // 按滚动距离算当前分区（List 的 onScrollIndex 在本机不回调，改用 Scroll）
-        this.syncByOffset(yOffset);
-      })
 
     }
     .width('100%').height('100%')

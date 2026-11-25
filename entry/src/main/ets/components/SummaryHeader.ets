@@ -68,7 +68,7 @@ export struct SummaryHeader {
       Row({ space: 3 }) {
         ForEach(this.items, (item: SubscriptionItem) => {
           Column().layoutWeight(this.monthly(item)).height(8).borderRadius(4).backgroundColor(this.color(item));
-        }, (item: SubscriptionItem) => `${item.id}`);
+        }, (item: SubscriptionItem) => `${item.id}_${item.currency}_${item.amount}_${item.cycleCount}_${item.cycleUnit}`);
       }.width('100%').height(8).backgroundColor('#FFFFFF').opacity(0.18).borderRadius(4)
       Row({ space: 10 }) {
         ForEach(this.ranked(), (item: SubscriptionItem) => {
@@ -77,7 +77,7 @@ export struct SummaryHeader {
             Text(item.name).fontSize(10).fontColor('#FFFFFF').maxLines(1);
             Text(`${Math.round(this.share(item))}%`).fontSize(10).fontColor('#FFFFFF').maxLines(1);
           }.layoutWeight(1);
-        }, (item: SubscriptionItem) => `${item.id}`);
+        }, (item: SubscriptionItem) => `${item.id}_${item.name}`);
       }.width('100%')
       Row({ space: 5 }) {
         Column({ space: 3 }) {

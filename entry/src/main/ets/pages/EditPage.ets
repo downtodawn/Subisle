@@ -72,14 +72,19 @@ struct EditPage {
   private editId: number = 0;
 
   aboutToAppear(): void {
-    // getParams() 可能返回 null（比如直接打开本页时），做空值保护
-    const params: Record<string, Object> | null = router.getParams() as Record<string, Object> | null;
-    this.editId = (params !== null && params['id'] !== undefined) ? (params['id'] as number) : 0;
+    // getParams() 在没有参数时返回的是 undefined（不是 null）——只判 null 会崩
+    // 2026-11-25 真机崩溃：TypeError: Cannot load property of null or undefined（EditPage aboutToAppear）
+    const rawParams: Object | undefined = router.getParams() as Object | undefined;
+    const params: Record<string, Object> = (rawParams === undefined || rawParams === null)
+      ? {} : rawParams as Record<string, Object>;
+    const idValue: Object | undefined = params['id'];
+    this.editId = (idValue === undefined) ? 0 : (idValue as number);
     if (this.editId > 0) {
       this.loadItem();
     } else {
       // 从「添加订阅 → 选服务」带过来的预设，直接填好名称/分类/图标
-      const presetKey: string = (params !== null && params['presetKey'] !== undefined) ? `${params['presetKey']}` : '';
+      const presetValue: Object | undefined = params['presetKey'];
+      const presetKey: string = (presetValue === undefined) ? '' : `${presetValue}`;
       if (presetKey.length > 0) this.applyPreset(presetKey);
       this.loaded = true;
     }
