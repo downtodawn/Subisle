@@ -537,7 +537,11 @@ struct EditPage {
                   Text(`当前余额 ${formatAmount(this.balanceValue, this.currency)}`).fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
                   Text('预充的钱会先记在余额里，到期自动抵扣').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              }.width('100%').padding(12).backgroundColor($r('app.color.bg_card')).borderRadius(12)
+              }.width('100%').padding(12).borderRadius(14)
+                .backgroundColor(Color.Transparent)
+                .backgroundEffect({ radius: 28, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+                .clip(true)
+                .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               Row({ space: 8 }) {
                 TextInput({ text: this.topUpText, placeholder: '充值金额' }).type(InputType.Number)
                   .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1)
@@ -555,7 +559,11 @@ struct EditPage {
                         .onClick(() => { this.removeTopUp(item); })
                     }.width('100%')
                   }, (item: TopUpItem) => `${item.id}`)
-                }.width('100%').padding(12).backgroundColor($r('app.color.bg_card')).borderRadius(12).alignItems(HorizontalAlign.Start)
+                }.width('100%').padding(12).borderRadius(14).alignItems(HorizontalAlign.Start)
+                  .backgroundColor(Color.Transparent)
+                  .backgroundEffect({ radius: 28, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+                  .clip(true)
+                  .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               }
             }
             this.sectionTitle('备注')
@@ -656,10 +664,15 @@ struct EditPage {
                 }
               }.width('100%').alignItems(HorizontalAlign.Center).padding({ top: 20 })
             }
-          }.width('100%').height('88%').padding(18).backgroundColor($r('app.color.bg_card')).borderRadius(18)
+          }.width('100%').height('88%').padding(18).borderRadius(20)
+            .backgroundColor(Color.Transparent)
+            .backgroundEffect({ radius: 40, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+            .clip(true)
+            .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+            .shadow({ radius: 30, color: $r('app.color.glass_shadow'), offsetY: 10 })
         }.width('100%').height('100%').backgroundColor('#99000000').padding(14)
       }
     }
-    .width('100%').height('100%').padding({ top: 40, bottom: 36, left: 16, right: 16 }).backgroundColor($r('app.color.bg_page')).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .width('100%').height('100%').padding({ top: 40, bottom: 36, left: 16, right: 16 }).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

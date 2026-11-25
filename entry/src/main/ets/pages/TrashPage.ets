@@ -134,7 +134,12 @@ struct TrashPage {
           Column({ space: 8 }) {
             Text('最近删除是空的').fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1);
             Text('你删除的订单会先放到这里，30 天内都能恢复。').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(2);
-          }.width('100%').padding(20).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start);
+          }.width('100%').padding(20).alignItems(HorizontalAlign.Start).borderRadius(16)
+              .backgroundColor(Color.Transparent)
+              .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+              .clip(true)
+              .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+              .shadow({ radius: 20, color: $r('app.color.glass_shadow'), offsetY: 6 });
         } else {
           ForEach(this.items, (item: SubscriptionItem) => {
             Column({ space: 8 }) {
@@ -154,13 +159,18 @@ struct TrashPage {
                 Button('永久删除').fontSize(12).fontColor($r('app.color.accent_danger')).backgroundColor($r('app.color.danger_bg'))
                   .enabled(!this.busy).onClick(() => { this.confirmPurge(item); });
               }.width('100%').justifyContent(FlexAlign.Start);
-            }.width('100%').padding(14).backgroundColor($r('app.color.bg_card')).borderRadius(16).alignItems(HorizontalAlign.Start);
+            }.width('100%').padding(14).alignItems(HorizontalAlign.Start).borderRadius(16)
+              .backgroundColor(Color.Transparent)
+              .backgroundEffect({ radius: 32, saturation: 1.5, brightness: 1.0, color: $r('app.color.glass_fill') })
+              .clip(true)
+              .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+              .shadow({ radius: 20, color: $r('app.color.glass_shadow'), offsetY: 6 });
           }, (item: SubscriptionItem) => `${item.id}_${item.deletedAt}`);
         }
         Blank().height(40);
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 20, left: 18, right: 18, bottom: 40 })
     }
-    .width('100%').height('100%').backgroundColor($r('app.color.bg_page'))
+    .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]).scrollBar(BarState.Off)
   }
 }
