@@ -24,7 +24,7 @@ struct PresetPickerPage {
   @Local activeIndex: number = 0;
   @Local store: AppStore = AppStore.getInstance();
   /** 点击标签触发的代码滚动锁（350ms 内忽略 onScrollIndex） */
-  private isClickScrolling: boolean = false;
+  private isManualClick: boolean = false;
   private categories: string[] = ['影视', '音乐', 'AI', '云存储', '购物', '社交', '游戏', '学习', '出行'];
   private scroller: Scroller = new Scroller();
   private tabScroller: Scroller = new Scroller();
@@ -79,16 +79,15 @@ struct PresetPickerPage {
     return this.TITLE_H + this.rowsOf(section) * this.ROW_H + (index === 0 ? this.BANNER_H : 0) + this.SECTION_GAP;
   }
 
-  /** 点分类标签 = 精准跳到该分组标题顶部（350ms 内忽略 onScrollIndex，防止回跳） */
+  /** 点分类标签 = 精准跳到该分组标题顶部；锁定高亮直到用户再次手动触摸列表 */
   private jumpTo(index: number): void {
     this.activeIndex = index;
     this.keyword = '';
-    this.isClickScrolling = true;
+    this.isManualClick = true;
     try {
       this.scroller.scrollToIndex(index, true, ScrollAlign.START);
     } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
     this.centerChip(index);
-    setTimeout(() => { this.isClickScrolling = false; }, 350);
   }
 
   /** 滚动跟随：把当前分组同步到标签并让标签栏居中 */
@@ -202,14 +201,14 @@ struct PresetPickerPage {
           .onClick(() => router.back())
         Text('添加订阅').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary'))
           .layoutWeight(1).maxLines(1)
-        // 右上角：＋ 自定义（与首页右上角按钮同一套玻璃风格）
-        Row({ space: 4 }) {
-          Text('＋').fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.tab_selected')).maxLines(1)
-          Text('自定义').fontSize(12).fontColor($r('app.color.tab_selected')).maxLines(1)
+        // 右上角：＋ 自定义（紫蓝渐变胶囊，缩小版）
+        Row({ space: 3 }) {
+          Text('＋').fontSize(14).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1)
+          Text('自定义').fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1)
         }
-        .padding({ left: 12, right: 14, top: 7, bottom: 7 }).borderRadius(18)
-        .backgroundColor($r('app.color.top_btn_fill'))
-        .border({ width: 0.8, color: $r('app.color.top_btn_stroke') })
+        .height(33).padding({ left: 13, right: 14 }).borderRadius(17)
+        .linearGradient({ angle: 90, colors: [['#6366F1', 0], ['#4F46E5', 1]] })
+        .shadow({ radius: 8, color: '#334F46E5', offsetY: 3 })
         .onClick(() => this.goCustom())
       }.width('100%').padding({ top: this.safeTop + 8, bottom: 10, left: 18, right: 18 })
 
@@ -253,7 +252,7 @@ struct PresetPickerPage {
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
         .width('100%').height(46)
-        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(36) })
+        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(52) })
         .margin({ bottom: 10 })
       }
 
@@ -279,12 +278,16 @@ struct PresetPickerPage {
       .edgeEffect(EdgeEffect.Spring)
       .contentEndOffset(40)
       .onScrollIndex((first: number) => {
-        if (this.isClickScrolling) return;      // 点击触发的代码滚动期间不回写，防止来回跳
+        if (this.isManualClick) return;   // 用户点击选中后，不再被滚动回调改写
         this.syncActive(first);
       })
       .onReachEnd(() => {
-        if (this.isClickScrolling) return;
+        if (this.isManualClick) return;   // 手动点击停在「学习/出行」时不覆盖
         this.syncActive(this.categories.length - 1);
+      })
+      .onTouch((event: TouchEvent) => {
+        // 只要用户手指按下列表，就解除“点击锁定”，恢复滚动跟随
+        if (event.type === TouchType.Down) this.isManualClick = false;
       })
       }
       .width('100%').height('100%')
