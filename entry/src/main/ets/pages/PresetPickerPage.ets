@@ -122,10 +122,16 @@ struct PresetPickerPage {
     }
   }
 
-  /** 点分类标签 = 直接筛选：全部 → 分组全量；某分类 → 只看这一类 */
+  /** 点分类标签 = 直接筛选；同时让标签栏滑到当前项（滑到哪亮到哪） */
   private jumpTo(index: number): void {
     this.activeIndex = index;
     this.keyword = '';
+    const position: number | undefined = this.chipX.get(index);
+    if (position !== undefined) {
+      const target: number = Math.max(0, position - 120);
+      try { this.tabScroller.scrollTo({ xOffset: target, yOffset: 0, animation: true }); }
+      catch (error) { console.error('标签栏滑动失败:', JSON.stringify(error)); }
+    }
   }
 
   private goCustom(): void {
@@ -185,19 +191,26 @@ struct PresetPickerPage {
 
       // 分类标签：单行横向滑动，滚动内容时自动高亮
       if (this.keyword.trim().length === 0) {
-        // 分类标签：改成 2 排换行（不再放在横向 Scroll 里 —— 横滑容器会吞掉点按事件，这是标签点不动的真凶）
-        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-          ForEach(this.tabs(), (title: string, index: number) => {
-            // 换成 Button：Text 在这个 Flex 里 onClick 不响应（真机实测），Button 点按稳定
-            Button(title).fontSize(13).fontWeight(FontWeight.Normal)
-              .fontColor(this.activeIndex === index ? '#FFFFFF' : $r('app.color.text_primary'))
-              .backgroundColor(this.activeIndex === index ? $r('app.color.accent') : $r('app.color.bg_chip'))
-              .borderRadius(18).height(38).padding({ left: 14, right: 14 })
-              .margin({ right: 8, bottom: 8 })
-              .onClick(() => { this.jumpTo(index); })
-          }, (title: string) => title)
+        // 分类标签：单行横滑（滑到哪高亮到哪），点条目 = 直接筛选
+        Scroll(this.tabScroller) {
+          Row({ space: 8 }) {
+            ForEach(this.tabs(), (title: string, index: number) => {
+              Row() {
+                Button(title).fontSize(13).fontWeight(FontWeight.Normal)
+                  .fontColor(this.activeIndex === index ? '#FFFFFF' : $r('app.color.text_primary'))
+                  .backgroundColor(this.activeIndex === index ? $r('app.color.accent') : $r('app.color.bg_chip'))
+                  .borderRadius(18).height(38).padding({ left: 14, right: 14 })
+                  .onClick(() => { this.jumpTo(index); })
+              }.onAreaChange((oldArea: Area, newArea: Area) => {
+                const x: number = Number(newArea.position.x);
+                if (!Number.isNaN(x)) this.chipX.set(index, x);
+              })
+            }, (title: string) => title)
+          }.padding({ left: 18, right: 18 })
         }
-        .width('100%').padding({ left: 18, right: 18 })
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%').height(46).margin({ bottom: 10 })
       }
 
       // 内容：全部软件 + 各分类，连续往下翻
