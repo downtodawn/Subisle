@@ -1416,3 +1416,14 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 ### 真机验证
 - 上滑内容到「音乐」→ 标签栏自动高亮音乐并居中，两端文字自然淡出 ✅
 - 点「社交」→ 内容跳到社交分区，标签栏滑到社交（X/Telegram/QQ会员/微信）✅
+
+## 2026-11-26 08:27-08:45 选服务页 5 项修复（按用户新 spec）
+1. **底部大空白**：真因是内容比视口矮时 `Scroll` 默认居中 → 给内容 Scroll 加 `.align(Alignment.TopStart)`；
+   同时删掉底部撑高占位 `Column().height(viewportGuess())`，底部只留 40vp padding。滑到底「出行」两排完整停住 ✅
+2. **自定义订阅置顶**：从 ForEach 的 `index===0` 里移出来，作为内容区第一个独立块（搜索框 → 标签栏 → 自定义订阅 → 影视 8 → …）✅
+3. **锚点错位彻底根治**：按用户推荐方案改回**单分类筛选**（点分类只看该类，补回「全部」标签看分组全量），
+   删除 sectionY/onAreaChange 记录/syncByOffset/syncActive/200ms 轮询/jumping 锁 —— 不再有「亮错分类」「回跳」问题 ✅
+4. **两端渐隐**：改用系统原生 `.fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(36) })`（API 14+，本机 API 26 可用），
+   自动适配深浅色、不挡点击；手写遮罩和 `.enabled(false)` 那一套全部删掉 ✅
+5. **搜索占位**：`紫卡` → `夸克` ✅
+真机验证：点 AI → 自定义订阅 + AI 8 顶对齐无空白；全部滚到底 → 出行两排完整、无白板；标签两端渐隐清晰可见。
