@@ -30,7 +30,7 @@ struct PresetPickerPage {
   private jumping: boolean = false;
 
   private tabs(): string[] {
-    return ['全部'].concat(this.categories);
+    return this.categories;
   }
 
   private countOf(category: string): number {
@@ -38,12 +38,9 @@ struct PresetPickerPage {
     return PRESET_APPS.filter((item: PresetApp) => item.category === category).length;
   }
 
-  /** 分区：搜索 → 结果段；选中某分类 → 只显示该分类；未选（全部）→ 按分类分组完整展示 */
+  /** 分区：搜索 → 结果段；否则按分类分组完整展示（标签只是锚点，不筛选） */
   private sections(): string[] {
     if (this.keyword.trim().length > 0) return ['搜索结果'];
-    if (this.activeIndex > 0 && this.activeIndex <= this.categories.length) {
-      return [this.categories[this.activeIndex - 1]];
-    }
     return this.categories;
   }
 
@@ -122,16 +119,25 @@ struct PresetPickerPage {
     }
   }
 
-  /** 点分类标签 = 直接筛选；同时让标签栏滑到当前项（滑到哪亮到哪） */
+  /** 点分类标签 = 锚点跳转：滚到对应分区，并让标签栏把当前项居中 */
   private jumpTo(index: number): void {
     this.activeIndex = index;
     this.keyword = '';
-    const position: number | undefined = this.chipX.get(index);
-    if (position !== undefined) {
-      const target: number = Math.max(0, position - 120);
-      try { this.tabScroller.scrollTo({ xOffset: target, yOffset: 0, animation: true }); }
+    this.jumping = true;
+    // 用累计高度算目标偏移（比实测坐标稳，实测在滚动态下会偏）
+    let target: number = 0;
+    const list: string[] = this.sections();
+    for (let i = 0; i < index && i < list.length; i++) target += this.heightOf(list[i], i);
+    try {
+      this.scroller.scrollTo({ xOffset: 0, yOffset: Math.max(0, target), animation: true });
+    } catch (error) { console.error('分区跳转失败:', JSON.stringify(error)); }
+    const chipPosition: number | undefined = this.chipX.get(index);
+    if (chipPosition !== undefined) {
+      try { this.tabScroller.scrollTo({ xOffset: Math.max(0, chipPosition - 120), yOffset: 0, animation: true }); }
       catch (error) { console.error('标签栏滑动失败:', JSON.stringify(error)); }
     }
+    // 400ms 内不按滚动位置回写，避免刚点亮的标签被弹回去
+    setTimeout(() => { this.jumping = false; }, 400);
   }
 
   private goCustom(): void {
@@ -158,6 +164,47 @@ struct PresetPickerPage {
     }
     .width('25%').padding({ top: 8, bottom: 10 })
     .onClick(() => this.goPreset(preset));
+  }
+
+  /** 内容滚动时按偏移量更新标签（Scroll 的 onScroll 在本机不触发，用 200ms 轮询） */
+  private startPolling(): void {
+    this.stopPolling();
+    this.pollTimer = setInterval(() => {
+      try {
+        const offset: number = this.scroller.currentOffset().yOffset;
+        this.syncByOffset(offset);
+      } catch (error) { /* 滚动器未就绪时忽略 */ }
+    }, 200);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer !== -1) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = -1;
+    }
+  }
+
+  private pollTimer: number = -1;
+
+  /** 状态栏高度（vp）：整窗模式下手动补安全区 */
+  private initSafeTop(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
+        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
+    } catch (error) {
+      console.error('读取状态栏高度异常:', JSON.stringify(error));
+    }
+  }
+
+  aboutToAppear(): void {
+    this.initSafeTop();
+    this.startPolling();
+  }
+
+  aboutToDisappear(): void {
+    this.stopPolling();
   }
 
   build() {
@@ -191,25 +238,40 @@ struct PresetPickerPage {
 
       // 分类标签：单行横向滑动，滚动内容时自动高亮
       if (this.keyword.trim().length === 0) {
-        // 分类标签：单行横滑（滑到哪高亮到哪），点条目 = 直接筛选
-        Scroll(this.tabScroller) {
-          Row({ space: 8 }) {
-            ForEach(this.tabs(), (title: string, index: number) => {
-              Row() {
-                Button(title).fontSize(13).fontWeight(FontWeight.Normal)
-                  .fontColor(this.activeIndex === index ? '#FFFFFF' : $r('app.color.text_primary'))
-                  .backgroundColor(this.activeIndex === index ? $r('app.color.accent') : $r('app.color.bg_chip'))
-                  .borderRadius(18).height(38).padding({ left: 14, right: 14 })
-                  .onClick(() => { this.jumpTo(index); })
-              }.onAreaChange((oldArea: Area, newArea: Area) => {
-                const x: number = Number(newArea.position.x);
-                if (!Number.isNaN(x)) this.chipX.set(index, x);
-              })
-            }, (title: string) => title)
-          }.padding({ left: 18, right: 18 })
+        // 分类标签：单行横滑；两端加渐隐遮罩（不挡触摸）
+        Stack({ alignContent: Alignment.Start }) {
+          Scroll(this.tabScroller) {
+            Row({ space: 8 }) {
+              ForEach(this.tabs(), (title: string, index: number) => {
+                Row() {
+                  Button(title).fontSize(13).fontWeight(FontWeight.Normal)
+                    .fontColor(this.activeIndex === index ? '#FFFFFF' : $r('app.color.text_primary'))
+                    .backgroundColor(this.activeIndex === index ? $r('app.color.accent') : $r('app.color.bg_chip'))
+                    .borderRadius(18).height(38).padding({ left: 14, right: 14 })
+                    .onClick(() => { this.jumpTo(index); })
+                }.onAreaChange((oldArea: Area, newArea: Area) => {
+                  const x: number = Number(newArea.position.x);
+                  if (!Number.isNaN(x)) this.chipX.set(index, x);
+                })
+              }, (title: string) => title)
+            }.padding({ left: 18, right: 18 })
+          }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .width('100%').height(46)
+
+          // 左右边缘渐隐（HitTestMode.None：不拦截标签点击）
+          Row().width(24).height(46)
+            .linearGradient({ angle: 90, colors: [[$r('app.color.edge_fade'), 0], ['#00FFFFFF', 1]] })
+            .enabled(false)
+          Row() {
+            Blank().layoutWeight(1)
+            Row().width(24).height(46)
+              .linearGradient({ angle: 90, colors: [['#00FFFFFF', 0], [$r('app.color.edge_fade'), 1]] })
+          }
+          .width('100%').height(46)
+          .enabled(false)
         }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
         .width('100%').height(46).margin({ bottom: 10 })
       }
 

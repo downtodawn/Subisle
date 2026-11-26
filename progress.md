@@ -1399,3 +1399,20 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 点分类 → `jumpTo(index)`：设 activeIndex、清空搜索、并把标签栏 `scrollTo(x - 120)` 让当前项居中（滑到哪亮到哪）
 - 关键：**不要再加轮询定时器**（上次就是它把 activeIndex 回写导致点击失效）
 - 真机验证：点「音乐」→ 标签栏自动滚到音乐居中并高亮，下方只剩 音乐 8（流云音盒/QQ音乐/网易云/华为音乐…）✅
+
+## 2026-11-26 08:10-08:20 分类标签：去掉「全部」+ 恢复滚动跟随 + 两端渐隐
+### 改动
+1. **删除「全部」标签**（用户反馈没意义）：`tabs()` 直接返回 categories
+2. **恢复「滑到哪亮哪」**：`sections()` 回到按分类分组全量；`jumpTo` 改为锚点跳转（点击标签 → 滚到对应分区 + 标签栏居中），
+   并 `jumping = true` 400ms 内禁止轮询回写，避免刚点亮的标签被弹回
+3. **恢复 200ms 轮询** `startPolling()`：读 `scroller.currentOffset().yOffset` → `syncByOffset` 计算当前分区 → 高亮 + 标签栏 scrollTo 居中
+4. **两端渐隐**：Stack 叠 24vp 渐变条
+
+### ⚠️ 新踩的坑（重要经验）
+- 渐隐遮罩用 `.hitTestBehavior(HitTestMode.None)` **在这个 API 上无效**，会挡掉标签点击（表现为点了没反应、连 toast 都不出）
+- 换成 **`.enabled(false)`** 后事件正常穿透，点击恢复 ✅
+- 排查方法：临时在 `jumpTo` 里 `promptAction.showToast` 打点，看 toast 是否出现，一秒区分「没触发」还是「触发了但被回写」
+
+### 真机验证
+- 上滑内容到「音乐」→ 标签栏自动高亮音乐并居中，两端文字自然淡出 ✅
+- 点「社交」→ 内容跳到社交分区，标签栏滑到社交（X/Telegram/QQ会员/微信）✅
