@@ -23,13 +23,15 @@ struct PresetPickerPage {
   @Local safeTop: number = 0;
   @Local activeIndex: number = 0;
   @Local store: AppStore = AppStore.getInstance();
+  /** 点击标签触发的代码滚动锁（350ms 内忽略 onScrollIndex） */
+  private isClickScrolling: boolean = false;
   private categories: string[] = ['影视', '音乐', 'AI', '云存储', '购物', '社交', '游戏', '学习', '出行'];
   private scroller: Scroller = new Scroller();
   private tabScroller: Scroller = new Scroller();
   /** 防止「点标签 → 滚动 → 又回写高亮」的抖动 */
 
   private tabs(): string[] {
-    return ['全部'].concat(this.categories);
+    return this.categories;
   }
 
   private countOf(category: string): number {
@@ -37,12 +39,9 @@ struct PresetPickerPage {
     return PRESET_APPS.filter((item: PresetApp) => item.category === category).length;
   }
 
-  /** 分区：搜索 → 结果段；选中某分类 → 只看该类；「全部」→ 按分类分组完整展示 */
+  /** 分区：搜索 → 结果段；否则始终完整展示 9 个分类分组（与标签 1:1 对应） */
   private sections(): string[] {
     if (this.keyword.trim().length > 0) return ['搜索结果'];
-    if (this.activeIndex > 0 && this.activeIndex <= this.categories.length) {
-      return [this.categories[this.activeIndex - 1]];
-    }
     return this.categories;
   }
 
@@ -80,22 +79,34 @@ struct PresetPickerPage {
     return this.TITLE_H + this.rowsOf(section) * this.ROW_H + (index === 0 ? this.BANNER_H : 0) + this.SECTION_GAP;
   }
 
-  /** 点分类标签 = 直接筛选（彻底避免锚点偏移）；并把标签栏当前项居中 */
+  /** 点分类标签 = 精准跳到该分组标题顶部（350ms 内忽略 onScrollIndex，防止回跳） */
   private jumpTo(index: number): void {
     this.activeIndex = index;
     this.keyword = '';
-    // 内容长度变化后回顶：用 scrollEdge(Top)，比 scrollTo(0) 更能把偏移夹回合法范围
-    try { this.scroller.scrollEdge(Edge.Top); }
-    catch (error) { console.error('回到顶部失败:', JSON.stringify(error)); }
-    setTimeout(() => {
-      try { this.scroller.scrollEdge(Edge.Top); }
-      catch (error) { /* 忽略 */ }
-    }, 120);
-    const chipPosition: number | undefined = this.chipX.get(index);
-    if (chipPosition !== undefined) {
-      try { this.tabScroller.scrollTo({ xOffset: Math.max(0, chipPosition - 120), yOffset: 0, animation: true }); }
-      catch (error) { console.error('标签栏滑动失败:', JSON.stringify(error)); }
-    }
+    this.isClickScrolling = true;
+    try {
+      this.scroller.scrollToIndex(index, true, ScrollAlign.START);
+    } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
+    this.centerChip(index);
+    setTimeout(() => { this.isClickScrolling = false; }, 350);
+  }
+
+  /** 滚动跟随：把当前分组同步到标签并让标签栏居中 */
+  private syncActive(index: number): void {
+    const maxIndex: number = this.categories.length - 1;
+    if (index < 0 || index > maxIndex) return;
+    if (index === this.activeIndex) return;
+    this.activeIndex = index;
+    this.centerChip(index);
+  }
+
+  /** 让顶部分类栏把第 index 个标签滑到可见区域中间 */
+  private centerChip(index: number): void {
+    const position: number | undefined = this.chipX.get(index);
+    if (position === undefined) return;
+    try {
+      this.tabScroller.scrollTo({ xOffset: Math.max(0, position - 120), yOffset: 0, animation: true });
+    } catch (error) { console.error('标签栏滑动失败:', JSON.stringify(error)); }
   }
 
   private goCustom(): void {
@@ -106,6 +117,47 @@ struct PresetPickerPage {
     router.pushUrl({ url: 'pages/EditPage', params: { presetKey: preset.key } });
   }
 
+
+  /** 分组标题（List 的 group header） */
+  @Builder
+  private groupHeader(section: string) {
+    Row({ space: 8 }) {
+      Text(section).fontSize(16).fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text_primary')).maxLines(1)
+      Text(`${this.listOf(section).length}`).fontSize(11)
+        .fontColor($r('app.color.text_secondary')).maxLines(1)
+    }
+    .width('100%').padding({ left: 18, right: 18, top: 14, bottom: 8 })
+    .justifyContent(FlexAlign.Start)
+  }
+
+  /** 一个分类的图标网格（4 列换行） */
+  @Builder
+  private groupGrid(section: string) {
+    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+      ForEach(this.listOf(section), (preset: PresetApp) => {
+        this.presetTile(preset)
+      }, (preset: PresetApp) => `${section}_${preset.key}`)
+    }
+    .width('100%').padding({ left: 18, right: 18 })
+  }
+
+  /** 搜索结果网格 */
+  @Builder
+  private resultGrid(list: PresetApp[], section: string) {
+    Column({ space: 8 }) {
+      if (list.length === 0) {
+        Text('没找到，试试右上角「＋ 自定义」').fontSize(12)
+          .fontColor($r('app.color.text_secondary')).maxLines(1).width('100%')
+      }
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+        ForEach(list, (preset: PresetApp) => {
+          this.presetTile(preset)
+        }, (preset: PresetApp) => `${section}_${preset.key}`)
+      }.width('100%')
+    }
+    .width('100%').padding({ left: 18, right: 18, top: 4, bottom: 20 }).alignItems(HorizontalAlign.Start)
+  }
 
   @Builder
   private presetTile(preset: PresetApp) {
@@ -145,10 +197,20 @@ struct PresetPickerPage {
       GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       Column() {
       // 顶部：返回 + 标题
-      Row({ space: 12 }) {
+      Row({ space: 10 }) {
         Text('‹').fontSize(28).fontColor($r('app.color.text_primary')).maxLines(1)
           .onClick(() => router.back())
-        Text('添加订阅').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1)
+        Text('添加订阅').fontSize(20).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary'))
+          .layoutWeight(1).maxLines(1)
+        // 右上角：＋ 自定义（与首页右上角按钮同一套玻璃风格）
+        Row({ space: 4 }) {
+          Text('＋').fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.tab_selected')).maxLines(1)
+          Text('自定义').fontSize(12).fontColor($r('app.color.tab_selected')).maxLines(1)
+        }
+        .padding({ left: 12, right: 14, top: 7, bottom: 7 }).borderRadius(18)
+        .backgroundColor($r('app.color.top_btn_fill'))
+        .border({ width: 0.8, color: $r('app.color.top_btn_stroke') })
+        .onClick(() => this.goCustom())
       }.width('100%').padding({ top: this.safeTop + 8, bottom: 10, left: 18, right: 18 })
 
       // 搜索框
@@ -195,59 +257,35 @@ struct PresetPickerPage {
         .margin({ bottom: 10 })
       }
 
-      // 内容：全部软件 + 各分类，连续往下翻
-      Scroll(this.scroller) {
-        Column() {
-        // 「＋ 自定义订阅」独立置顶入口（不属于任何分类）
-        if (this.keyword.trim().length === 0) {
-                // 自定义订阅入口（照安卓原版放在列表最上方）
-                Row({ space: 12 }) {
-                  Text('＋').fontSize(24).fontColor('#FFFFFF').width(44).height(44)
-                    .textAlign(TextAlign.Center).borderRadius(12)
-                    .backgroundColor('rgba(255,255,255,0.22)').maxLines(1)
-                  Column({ space: 3 }) {
-                    Text('自定义订阅').fontSize(16).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1)
-                    Text('不在列表里？手动填写名称、图标等信息').fontSize(11)
-                      .fontColor('rgba(255,255,255,0.85)').maxLines(1)
-                  }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                }
-                .width('100%').padding(14).borderRadius(16)
-                .linearGradient({ angle: 120, colors: [['#6D5CE7', 0], ['#8B5CF6', 1]] })
-                .onClick(() => this.goCustom())
-
-        }
-
-        ForEach(this.sections(), (section: string, index: number) => {
-          Column({ space: 8 }) {
-              Row({ space: 8 }) {
-                Text(this.sectionTitle(section)).fontSize(16).fontWeight(FontWeight.Medium)
-                  .fontColor($r('app.color.text_primary')).maxLines(1)
-                Text(`${this.listOf(section).length}`).fontSize(11)
-                  .fontColor($r('app.color.text_secondary')).maxLines(1)
-              }.width('100%').justifyContent(FlexAlign.Start)
-
-              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-                ForEach(this.listOf(section), (preset: PresetApp) => {
-                  this.presetTile(preset)
-                }, (preset: PresetApp) => `${section}_${preset.key}`)
-              }.width('100%')
-
-              if (this.listOf(section).length === 0) {
-                Text('没找到，试试上面的「自定义订阅」').fontSize(12)
-                  .fontColor($r('app.color.text_secondary')).maxLines(1).width('100%').padding({ top: 10, bottom: 10 })
+      // 内容：List + 9 个 ListItemGroup（索引 0~8 与顶部 9 个标签严格一一对应）
+      List({ scroller: this.scroller, space: 0 }) {
+        if (this.keyword.trim().length > 0) {
+          ListItem() {
+            this.resultGrid(this.listOf('搜索结果'), '搜索结果')
+          }
+        } else {
+          ForEach(this.categories, (section: string) => {
+            ListItemGroup({ header: this.groupHeader(section) }) {
+              ListItem() {
+                this.groupGrid(section)
               }
             }
-            .width('100%').padding({ left: 18, right: 18 })
-            .alignItems(HorizontalAlign.Start)
-            .margin({ bottom: 14 })
-        }, (section: string) => section)
-        }.width('100%').padding({ bottom: 40 })
+          }, (section: string) => section)
+        }
       }
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
-      .align(Alignment.TopStart)   // 内容比视口矮时也顶部对齐，避免整屏空白
       .edgeEffect(EdgeEffect.Spring)
+      .contentEndOffset(40)
+      .onScrollIndex((first: number) => {
+        if (this.isClickScrolling) return;      // 点击触发的代码滚动期间不回写，防止来回跳
+        this.syncActive(first);
+      })
+      .onReachEnd(() => {
+        if (this.isClickScrolling) return;
+        this.syncActive(this.categories.length - 1);
+      })
       }
       .width('100%').height('100%')
     }
