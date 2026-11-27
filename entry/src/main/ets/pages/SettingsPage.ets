@@ -219,6 +219,12 @@ export struct SettingsPage {
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      // 状态栏遮罩：固定盖住状态栏高度，滚动内容永远不会露进状态栏
+      Row()
+        .width('100%').height(this.safeTop)
+        .backgroundColor($r('app.color.bg_page'))
+        .zIndex(20)
+        .hitTestBehavior(HitTestMode.None)
       Scroll() {
     Column({ space: 12 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
@@ -274,14 +280,6 @@ export struct SettingsPage {
             .backgroundColor(this.notificationEnabled ? $r('app.color.bg_page') : $r('app.color.accent'))
             .padding({ left: 12, right: 12, top: 7, bottom: 7 }).borderRadius(14).maxLines(1)
             .onClick(() => this.enableNotifications())
-        }.width('100%')
-        Divider().color($r('app.color.bg_page'))
-        Row() {
-          Column({ space: 3 }) {
-            Text('测试日历同步').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text('检查是否能写入系统日历').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
-          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Button(this.calendarTestLoading ? '测试中…' : '测试').fontSize(13).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent_info')).enabled(!this.calendarTestLoading).onClick(() => this.testCalendarSync())
         }.width('100%')
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)

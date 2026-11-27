@@ -60,6 +60,11 @@ export class BillSyncService {
       }
       if (nextFuture > todayEpoch && !manualDays.has(nextFuture)) append(LocalDateLite.fromEpochDay(nextFuture), true);
       if (rows.length > 0) { await PaymentDao.insertMany(context, rows); created += rows.length; }
+      // 自动续费且扣款日已过 → 把下次扣款顺延到下一个未来周期（补记过去日期的场景）
+      if (sub.autoRenew && nextFuture > todayEpoch && (sub.nextBillingDay <= todayEpoch || sub.nextBillingDay < nextFuture)) {
+        sub.nextBillingDay = nextFuture; sub.overdueNotifiedDay = null;
+        await SubscriptionDao.update(context, sub); created += 0;
+      }
     }
     return created;
   }

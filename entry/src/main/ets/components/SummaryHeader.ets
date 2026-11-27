@@ -54,9 +54,9 @@ export struct SummaryHeader {
 
   private color(item: SubscriptionItem): string { return `#${(item.color >>> 0).toString(16).slice(-6)}`; }
   private future30(): number {
-    // 含「今天 +30 天」这一档：下次扣款正好 30 天后时也要算进来
-    const today = LocalDateLite.today(); const end = today.plusDays(30); const rates = this.rates();
-    return this.items.reduce((sum: number, item: SubscriptionItem) => sum + rates.convert(Billing.upcomingCost(item, today, end), item.currency, this.currency), 0);
+    // 左开右闭 (今天, 今天+30]：只算明天起的待扣款，避免把今天已扣的月付再算一遍
+    const today = LocalDateLite.today(); const from = today.plusDays(1); const end = today.plusDays(30); const rates = this.rates();
+    return this.items.reduce((sum: number, item: SubscriptionItem) => sum + rates.convert(Billing.upcomingCost(item, from, end), item.currency, this.currency), 0);
   }
   private yearly(): number {
     const today = LocalDateLite.today(); const end = today.plusDays(364); const rates = this.rates();

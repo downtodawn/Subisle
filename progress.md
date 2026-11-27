@@ -1456,3 +1456,18 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 4. **分类占比口径**：标题文案 `（按月均成本）` → `（按本月账单统计，含待扣款）`，并放宽到 2 行；圆环与「本月账单」同源
    （`categoryCost` 含 pending，`categoryTotal = monthTotal = 已扣 + 待扣`）。真机：本月只加了一笔今日 10 元，圆环总额 ¥10.00 与本月账单一致 ✅
 清理：验证用的「测试今日」临时订阅已从库里删除（subscriptions 恢复 3 条）
+
+## 2026-11-28 00:05 6 项修复（扣款日规则/导航高亮/状态栏遮罩/图例排序/删测试入口）
+1. **过去日期补记**：EditPage 保存时 `chargeStartDay` 保留用户选的日期（日历记那天已扣），
+   若开启自动续费且该日期已过 → `nextBillingDay` 用 `shiftDate` 循环顺延到未来（不再误报已逾期）；
+   `BillSyncService.doSync` 同步时对 `autoRenew && nextBillingDay <= today` 也做顺延并写库
+   真机：补记 11-25 → 卡片「2026-12-25 · 27 天后」，日历 25 号红 ¥226、28 号（今天）¥0 ✅
+2. **未来日期**：账单只在那天生成 pending，日历当天琥珀「待扣款」（真机 29 号琥珀 ¥50），到期由 `pending → 已扣` 逻辑转红
+3. **未来30天**：区间改成 `(今天, 今天+30]`（`SummaryHeader.future30` 从 `today.plusDays(1)` 起算），不再把今天已扣的算两遍
+4. **双击日历回首页后底部导航不同步**：Index 的 `@Monitor('store.navTab')` 里补 `tabsController.changeIndex(navTab)`；
+   验证：点统计页图例（同一入口）跳首页后底部高亮立刻回到「首页」✅
+5. **状态栏穿透**：统计页/设置页最外层 Stack 顶部加固定遮罩 Row（高 = safeTop、色 = bg_page、zIndex 20、不拦截触摸），
+   配合 Scroll `.margin({top:safeTop}).clip(true)`，大幅上滑内容在状态栏下方干净截断 ✅
+6. **分类占比图例**：改成行优先（偶数位左列 / 奇数位右列），视觉上严格按金额降序
+7. **设置页**：删除「测试日历同步」按钮与调试文案（`testCalendarSync` 方法保留未调用）
+清理：验证用「补记25 / 提前29」两条临时订阅已从库删除

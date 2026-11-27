@@ -162,9 +162,10 @@ struct Index {
 
   @Monitor('store.navTab')
   onNavTabChanged(): void {
-    // 页面索引变了（点按 / 内容区左右滑动 / 外部调用）→ 胶囊宽度与滑块严格跟随
+    // 页面索引变了（点按 / 内容区左右滑动 / 其他页面调用）→ 底部导航与 Tabs 都跟上
     this.capsuleW = this.calcCapsuleW();
     this.navIndicatorX = this.store.navTab * this.tabW;
+    try { this.tabsController.changeIndex(this.store.navTab); } catch (error) { /* 控制器未就绪时忽略 */ }
   }
 
   /** 胶囊宽度：屏宽约 66%，收在 240~256vp（精致悬浮岛比例），水平居中 */

@@ -322,7 +322,15 @@ struct EditPage {
       ? LocalDateLite.fromEpochDay(this.nextBillingEpoch)
       : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : today);
     this.item.chargeStartDay = next.toEpochDay();
-    this.item.nextBillingDay = next.toEpochDay();
+    // 补记过去的日期：账单仍记在那天（日历显示已扣），但「下次扣款」要顺延到今天之后，避免误报已逾期
+    let displayNext = next;
+    if (this.autoRenew) {
+      let guard = 0;
+      while (displayNext.toEpochDay() <= today.toEpochDay() && guard++ < 400) {
+        displayNext = this.shiftDate(displayNext, count, this.cycleUnit);
+      }
+    }
+    this.item.nextBillingDay = displayNext.toEpochDay();
     this.item.anchorDay = next.day;
     this.item.category = this.category;
     // 「余额抵扣」在库里用 BALANCE 表示（Balance.usesBalance 依赖它）

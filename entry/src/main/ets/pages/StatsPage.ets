@@ -268,16 +268,13 @@ export struct StatsPage {
     const index = this.rankList().indexOf(name);
     return this.palette[(index < 0 ? 0 : index) % this.palette.length];
   }
-  /** 左列 = 前一半（列优先） */
+  /** 图例左列：按金额降序的偶数位（行优先，保证视觉上从左到右金额递减） */
   private legendLeft(): string[] {
-    const list = this.rankList();
-    const half = Math.ceil(list.length / 2);
-    return list.slice(0, half);
+    return this.rankList().filter((_name: string, index: number) => index % 2 === 0);
   }
+  /** 图例右列：降序的奇数位 */
   private legendRight(): string[] {
-    const list = this.rankList();
-    const half = Math.ceil(list.length / 2);
-    return list.slice(half);
+    return this.rankList().filter((_name: string, index: number) => index % 2 === 1);
   }
 
   private drawCategory(): void {
@@ -396,6 +393,12 @@ export struct StatsPage {
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      // 状态栏遮罩：固定盖住状态栏高度，滚动内容永远不会露进状态栏
+      Row()
+        .width('100%').height(this.safeTop)
+        .backgroundColor($r('app.color.bg_page'))
+        .zIndex(20)
+        .hitTestBehavior(HitTestMode.None)
       Scroll() {
       Column({ space: 12 }) {
         // 顶部：分段胶囊（月/年）居左 + 月份切换
