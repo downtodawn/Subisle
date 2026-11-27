@@ -206,7 +206,7 @@ struct PresetPickerPage {
           Text('＋').fontSize(14).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1)
           Text('自定义').fontSize(13).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1)
         }
-        .height(33).padding({ left: 13, right: 14 }).borderRadius(17)
+        .height(32).padding({ left: 12, right: 13 }).borderRadius(16)
         .linearGradient({ angle: 90, colors: [['#6366F1', 0], ['#4F46E5', 1]] })
         .shadow({ radius: 8, color: '#334F46E5', offsetY: 3 })
         .onClick(() => this.goCustom())
@@ -252,7 +252,7 @@ struct PresetPickerPage {
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
         .width('100%').height(46)
-        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(52) })
+        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(44) })
         .margin({ bottom: 10 })
       }
 

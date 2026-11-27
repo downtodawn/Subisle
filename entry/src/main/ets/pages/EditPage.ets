@@ -317,11 +317,12 @@ struct EditPage {
     this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
     this.item.presetKey = this.presetKey.length > 0 ? this.presetKey : null;
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
-    this.item.anchorDay = today.day;
     const next = this.nextBillingEpoch > 0
       ? LocalDateLite.fromEpochDay(this.nextBillingEpoch)
       : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : this.shiftDate(today, count, this.cycleUnit));
+    this.item.chargeStartDay = next.toEpochDay();
     this.item.nextBillingDay = next.toEpochDay();
+    this.item.anchorDay = next.day;
     this.item.category = this.category;
     // 「余额抵扣」在库里用 BALANCE 表示（Balance.usesBalance 依赖它）
     this.item.payMethod = this.payMethod === '余额抵扣' ? 'BALANCE' : this.payMethod;
@@ -379,7 +380,7 @@ struct EditPage {
       catch (syncError) { console.error('账单重算失败:', JSON.stringify(syncError)); }
       // 关键：保存后刷新全局 store，否则首页的三项指标还是旧值
       await AppStore.getInstance().reloadAll();
-      router.back();
+      router.back({ url: 'pages/Index' });
     } catch (e) {
       console.error('保存订阅失败:', JSON.stringify(e));
       promptAction.showToast({ message: '保存失败，请重试' });
@@ -516,14 +517,14 @@ struct EditPage {
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
               ForEach(['微信','支付宝','银行卡','Google Play','余额抵扣','其他'], (pm: string) => { Text(pm).fontSize(13).fontColor(this.payMethod === pm ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.payMethod === pm ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.payMethod = pm; }); }, (pm: string) => pm)
             }.width('100%')
-            this.sectionTitle('下次扣款')
+            this.sectionTitle('扣款日期')
             Text(this.effectiveNextDate().toIsoString() + '  ▸')
               .fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1).padding(14).width('100%').backgroundColor($r('app.color.bg_card')).borderRadius(10)
               .onClick(() => {
                 const cur = this.effectiveNextDate();
                 DatePickerDialog.show({
-                  start: new Date(2000, 0, 1),
-                  end: new Date(2100, 11, 31),
+                  start: new Date(cur.year - 10, cur.month - 1, cur.day),
+                  end: new Date(cur.year + 10, cur.month - 1, cur.day),
                   selected: new Date(cur.year, cur.month - 1, cur.day),
                   onDateAccept: (value: Date) => {
                     this.nextBillingEpoch = new LocalDateLite(value.getFullYear(), value.getMonth() + 1, value.getDate()).toEpochDay();
@@ -579,14 +580,13 @@ struct EditPage {
                   .border({ width: 0.8, color: $r('app.color.glass_stroke') })
               }
             }
+            // 「同步账单到系统日历」放在「提前天数」下方、「备注」标题上方（2026-11-27 修正位置）
+            Row() {
+              Text('同步账单到系统日历').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
+              Toggle({ type: ToggleType.Switch, isOn: this.syncToCalendar }).onChange((value: boolean) => { this.syncToCalendar = value; })
+            }.width('100%').padding({ top: 10, bottom: 2 })
+            Text('扣款日自动添加到系统日历，到期提醒').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
             this.sectionTitle('备注')
-            Column() {
-              Row() {
-                Text('同步账单到系统日历').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
-                Toggle({ type: ToggleType.Switch, isOn: this.syncToCalendar }).onChange((value: boolean) => { this.syncToCalendar = value; })
-              }.width('100%')
-              Text('扣款日自动添加到系统日历，到期提醒').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
-            }.width('100%').padding({ top: 8, bottom: 8 })
             TextArea({ text: this.note, placeholder: '可选' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).height(90).onChange((value: string) => { this.note = value; })
           }
           .width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ left: 16, right: 16, bottom: 24 })

@@ -4,6 +4,7 @@ import { Installments } from '../domain/Installments';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { formatAmount } from '../data/Currencies';
 import { promptAction } from '@kit.ArkUI';
+import { resourceManager } from '@kit.LocalizationKit';
 import { RatesManager } from '../data/RatesManager';
 import { SubIcon } from './SubIcon';
 
@@ -12,6 +13,8 @@ export struct SubscriptionCard {
   @Param item: SubscriptionItem = new SubscriptionItem();
   /** 全局显示币种（P0-4/P0-8：外币订单要在金额下方标出折算后的大致金额） */
   @Param displayCurrency: string = 'CNY';
+  @Param pendingToday: boolean = false;
+  @Param pendingOnDay: boolean = false;
   @Param onOpen: (id: number) => void = (_id: number) => {};
   @Param onDelete: (id: number) => void = (_id: number) => {};
   @Param onConfirmPaid: (id: number) => void = (_id: number) => {};
@@ -20,6 +23,17 @@ export struct SubscriptionCard {
   @Param onMoveUp: (id: number) => void = (_id: number) => {};
   @Param onMoveDown: (id: number) => void = (_id: number) => {};
   @Local showActions: boolean = false;
+
+  /** 是否深色模式（「待扣款」胶囊配色自适应） */
+  private isDark(): boolean {
+    try {
+      const ctx = this.getUIContext().getHostContext();
+      if (ctx !== null && ctx !== undefined) {
+        return ctx.resourceManager.getConfigurationSync().colorMode === resourceManager.ColorMode.DARK;
+      }
+    } catch (error) { /* 读不到按浅色处理 */ }
+    return false;
+  }
 
   /** 外币且与显示币种不同时，折算成显示币种的大致金额文本；同币种返回空串 */
   private convertedText(): string {
@@ -43,7 +57,17 @@ export struct SubscriptionCard {
       Row({ space: 12 }) {
         SubIcon({ name: this.item.name, value: this.item.iconValue, iconType: this.item.iconType, color: `#${(this.item.color >>> 0).toString(16).slice(-6)}` });
         Column({ space: 5 }) {
-          Text(this.item.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+          Row({ space: 5 }) {
+            Text(this.item.name).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
+            if (this.pendingToday || this.pendingOnDay) {
+              Text('待扣款').fontSize(10)
+                .fontColor(this.isDark() ? '#FBBF24' : '#D97706')
+                .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                .backgroundColor(this.isDark() ? '#2EEAB308' : '#18D97706')
+                .border({ width: this.isDark() ? 0.5 : 0, color: this.isDark() ? '#80FBBF24' : '#00000000' })
+                .borderRadius(8).maxLines(1);
+            }
+          }.width('100%');
           Row({ space: 4 }) {
             Text(`下次扣款 ${LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString()} ·`).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
             Text(Billing.dueText(Billing.daysUntil(this.item))).fontSize(12).fontColor(this.remainingColor()).maxLines(1);

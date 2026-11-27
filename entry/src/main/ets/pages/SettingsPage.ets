@@ -1,4 +1,5 @@
 import router from '@ohos.router';
+import { window } from '@kit.ArkUI';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { AppSettings, SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { BackupManager } from '../data/BackupManager';
@@ -19,6 +20,9 @@ export struct SettingsPage {
   @Local minuteText: string = '0';
   @Local theme: ThemeMode = 'SYSTEM';
   @Local status: string = '';
+  /** 顶部安全区高度（vp） */
+  @Local safeTop: number = 0;
+  private statusTimer: number = -1;
   @Local rateUpdatedAt: number = 0;
   @Local rateLoading: boolean = false;
   @Local notificationEnabled: boolean = false;
@@ -31,7 +35,29 @@ export struct SettingsPage {
   /** P0-5：设置页与首页共用同一个币种状态（AppStore.displayCurrency 是 @Trace） */
   private store: AppStore = AppStore.getInstance();
 
-  aboutToAppear(): void { this.load(); this.loadNotificationState(); this.loadTrashCount(); }
+  aboutToAppear(): void {
+    this.load(); this.loadNotificationState(); this.loadTrashCount();
+    this.updateSafeTop();
+  }
+  aboutToDisappear(): void {
+    if (this.statusTimer !== -1) { clearTimeout(this.statusTimer); this.statusTimer = -1; }
+    this.status = '';
+  }
+  private updateSafeTop(): void {
+    try {
+      const ctx = this.getUIContext().getHostContext();
+      if (ctx === null || ctx === undefined) return;
+      window.getLastWindow(ctx).then((w: window.Window) => {
+        this.safeTop = px2vp(w.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM).topRect.height);
+      }).catch(() => {});
+    } catch (error) { /* 忽略 */ }
+  }
+  /** 临时提示：3 秒后自动消失（避免「订阅数据已清空」长期残留） */
+  private setTransientStatus(text: string): void {
+    this.status = text;
+    if (this.statusTimer !== -1) clearTimeout(this.statusTimer);
+    this.statusTimer = setTimeout(() => { this.status = ''; this.statusTimer = -1; }, 3000);
+  }
 
   /** 数据变化时刷新回收站角标 */
   @Monitor('store.reloadTick')
@@ -182,7 +208,7 @@ export struct SettingsPage {
       await db.executeSql('DELETE FROM subscriptions;');
       await db.executeSql('DELETE FROM payments;');
       await db.executeSql('DELETE FROM topups;');
-      this.status = '订阅数据已清空';
+      this.setTransientStatus('订阅数据已清空');
       await this.store.reloadAll();
       await this.loadTrashCount();
     } catch (e) {
@@ -302,7 +328,7 @@ export struct SettingsPage {
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
 
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
-    }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, bottom: 100, left: 20, right: 20 })
+    }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 130, left: 20, right: 20 })
     }
     .width('100%').height('100%')
     .scrollBar(BarState.Off).align(Alignment.TopStart)

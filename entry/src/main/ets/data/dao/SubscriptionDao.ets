@@ -21,6 +21,7 @@ export class SubscriptionItem {
   @Trace cycleCount: number = 1;
   @Trace cycleUnit: CycleUnit = 'MONTH';
   @Trace nextBillingDay: number = 0;
+  @Trace chargeStartDay: number = 0;
   @Trace anchorDay: number = 1;
   @Trace payMethod: string = 'OTHER';
   @Trace kind: SubKind = 'SUBSCRIPTION';
@@ -65,6 +66,7 @@ export class SubscriptionItem {
     d.cycleCount = this.cycleCount;
     d.cycleUnit = this.cycleUnit;
     d.nextBillingDay = this.nextBillingDay;
+    d.chargeStartDay = this.chargeStartDay;
     d.anchorDay = this.anchorDay;
     d.payMethod = this.payMethod;
     d.kind = this.kind;
@@ -240,7 +242,7 @@ export class SubscriptionDao {
     const bucket: relationalStore.ValuesBucket = {
       'name': item.name, 'iconType': item.iconType, 'iconValue': item.iconValue, 'color': item.color,
       'amount': item.amount, 'currency': item.currency, 'cycleCount': item.cycleCount, 'cycleUnit': item.cycleUnit,
-      'nextBillingDay': item.nextBillingDay, 'anchorDay': item.anchorDay, 'payMethod': item.payMethod,
+      'nextBillingDay': item.nextBillingDay, 'chargeStartDay': item.chargeStartDay, 'anchorDay': item.anchorDay, 'payMethod': item.payMethod,
       'kind': item.kind, 'autoRenew': item.autoRenew ? 1 : 0, 'category': item.category,
       'remindEnabled': item.remindEnabled ? 1 : 0, 'remindDaysBefore': item.remindDaysBefore,
       'active': item.active ? 1 : 0, 'note': item.note, 'presetKey': item.presetKey,
@@ -265,7 +267,7 @@ export class SubscriptionDao {
     item.color = rs.getLong(rs.getColumnIndex('color')); item.amount = rs.getDouble(rs.getColumnIndex('amount'));
     item.currency = rs.getString(rs.getColumnIndex('currency')); item.cycleCount = rs.getLong(rs.getColumnIndex('cycleCount'));
     item.cycleUnit = rs.getString(rs.getColumnIndex('cycleUnit')) as CycleUnit;
-    item.nextBillingDay = rs.getLong(rs.getColumnIndex('nextBillingDay')); item.anchorDay = rs.getLong(rs.getColumnIndex('anchorDay'));
+    item.nextBillingDay = rs.getLong(rs.getColumnIndex('nextBillingDay')); item.chargeStartDay = rs.getLong(rs.getColumnIndex('chargeStartDay')); item.anchorDay = rs.getLong(rs.getColumnIndex('anchorDay'));
     item.payMethod = rs.getString(rs.getColumnIndex('payMethod')); item.kind = rs.getString(rs.getColumnIndex('kind')) as SubKind;
     item.autoRenew = rs.getLong(rs.getColumnIndex('autoRenew')) === 1; item.category = rs.getString(rs.getColumnIndex('category'));
     item.remindEnabled = rs.getLong(rs.getColumnIndex('remindEnabled')) === 1;

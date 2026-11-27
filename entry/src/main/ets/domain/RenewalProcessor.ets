@@ -58,7 +58,7 @@ export class RenewalProcessor {
     const due = LocalDateLite.fromEpochDay(sub.nextBillingDay); const amount = Billing.amountOn(sub, due);
     const used = Balance.deduction(sub, amount);
     const payment = new PaymentItem(); payment.subscriptionId = sub.id; payment.billingDay = sub.nextBillingDay;
-    payment.amount = amount; payment.currency = sub.currency; payment.auto = false;
+    payment.amount = amount; payment.currency = sub.currency; payment.auto = false; payment.pending = false;
     payment.term = sub.isInstallment ? Installments.displayTerm(sub, due) : null; payment.balanceUsed = used;
     await this.repository.addPayment(payment);
     sub.nextBillingDay = Billing.next(sub).toEpochDay(); sub.overdueNotifiedDay = null;
@@ -102,7 +102,7 @@ export class RenewalProcessor {
     if (sub === null || !sub.isInstallment || Installments.isFinished(sub)) return null;
     const result = Installments.prepay(sub, amount, mode, today);
     const payment = new PaymentItem(); payment.subscriptionId = sub.id; payment.billingDay = today.toEpochDay();
-    payment.amount = amount; payment.currency = sub.currency; payment.auto = false; payment.prepay = true;
+    payment.amount = amount; payment.currency = sub.currency; payment.auto = false; payment.pending = false; payment.prepay = true;
     payment.undo = JSON.stringify(sub); await this.repository.addPayment(payment);
     await this.repository.save(result.sub); await this.notifier.cancel(sub.id); return result;
   }
@@ -119,14 +119,7 @@ export class RenewalProcessor {
     let due = LocalDateLite.fromEpochDay(sub.nextBillingDay); let guard = 0;
     const last = sub.isInstallment ? Installments.endDate(sub).toEpochDay() : 9007199254740991;
     while (due.toEpochDay() < today.toEpochDay() && due.toEpochDay() <= last && guard++ < 1000) {
-      const amount = Billing.amountOn(sub, due);
-      if (Balance.usesBalance(sub) && !Balance.canPay(sub, amount)) break;
-      const used = Balance.deduction(sub, amount);
-      const payment = new PaymentItem(); payment.subscriptionId = sub.id; payment.billingDay = due.toEpochDay();
-      payment.amount = amount; payment.currency = sub.currency; payment.auto = true;
-      payment.term = sub.isInstallment ? Installments.displayTerm(sub, due) : null; payment.balanceUsed = used;
-      await this.repository.addPayment(payment);
-      sub.balance = RenewalProcessor.roundMoney(sub.balance - used); due = Billing.next(sub, due);
+      due = Billing.next(sub, due);
     }
     sub.nextBillingDay = due.toEpochDay(); return sub;
   }

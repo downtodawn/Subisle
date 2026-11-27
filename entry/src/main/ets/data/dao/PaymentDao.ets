@@ -82,7 +82,7 @@ export class PaymentDao {
   private static values(item: PaymentItem, withId: boolean): relationalStore.ValuesBucket {
     const values: relationalStore.ValuesBucket = {
       'subscriptionId': item.subscriptionId, 'billingDay': item.billingDay, 'amount': item.amount,
-      'currency': item.currency, 'auto': item.auto ? 1 : 0, 'recordedAt': item.recordedAt,
+      'currency': item.currency, 'auto': item.auto ? 1 : 0, 'pending': item.pending ? 1 : 0, 'recordedAt': item.recordedAt,
       'term': item.term, 'prepay': item.prepay ? 1 : 0, 'balanceUsed': item.balanceUsed, 'undo': item.undo
     };
     if (withId) values['id'] = item.id;
@@ -97,6 +97,7 @@ export class PaymentDao {
     item.amount = rs.getDouble(rs.getColumnIndex('amount'));
     item.currency = rs.getString(rs.getColumnIndex('currency'));
     item.auto = rs.getLong(rs.getColumnIndex('auto')) === 1;
+    item.pending = rs.getLong(rs.getColumnIndex('pending')) === 1;
     item.recordedAt = rs.getLong(rs.getColumnIndex('recordedAt'));
     const termIndex = rs.getColumnIndex('term'); item.term = rs.isColumnNull(termIndex) ? null : rs.getLong(termIndex);
     item.prepay = rs.getLong(rs.getColumnIndex('prepay')) === 1;

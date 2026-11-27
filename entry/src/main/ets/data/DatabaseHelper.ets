@@ -3,7 +3,7 @@ import { common } from '@kit.AbilityKit';
 
 export type TableName = 'subscriptions' | 'payments' | 'topups';
 export type TableChangeListener = (table: TableName) => void;
-const DB_VERSION: number = 9;
+const DB_VERSION: number = 10;
 
 /**
  * RDB 数据库单例：建表 + 外键 + WAL + 表变更事件派发
@@ -47,6 +47,10 @@ export class DatabaseHelper {
       if (currentVersion < 9) {
         // P1-3：最近删除（软删除）字段，老数据默认 0 = 未删除，不影响任何现有订阅
         await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'deletedAt', 'INTEGER NOT NULL DEFAULT 0');
+      }
+      if (currentVersion < 10) {
+        await DatabaseHelper.addColumnIfMissing(rdb, 'payments', 'pending', 'INTEGER NOT NULL DEFAULT 0');
+        await DatabaseHelper.addColumnIfMissing(rdb, 'subscriptions', 'chargeStartDay', 'INTEGER NOT NULL DEFAULT 0');
       }
       rdb.version = DB_VERSION;
     }
@@ -93,6 +97,7 @@ export class DatabaseHelper {
       'cycleCount INTEGER NOT NULL DEFAULT 1, ' +
       "cycleUnit TEXT NOT NULL DEFAULT 'MONTH', " +
       'nextBillingDay INTEGER NOT NULL, ' +
+      'chargeStartDay INTEGER NOT NULL DEFAULT 0, ' +
       'anchorDay INTEGER NOT NULL DEFAULT 1, ' +
       "payMethod TEXT NOT NULL DEFAULT '', " +
       "kind TEXT NOT NULL DEFAULT 'SUBSCRIPTION', " +
@@ -140,6 +145,7 @@ export class DatabaseHelper {
       'prepay INTEGER NOT NULL DEFAULT 0, ' +
       'balanceUsed REAL NOT NULL DEFAULT 0, ' +
       'undo TEXT, ' +
+      'pending INTEGER NOT NULL DEFAULT 0, ' +
       'FOREIGN KEY (subscriptionId) REFERENCES subscriptions(id) ON DELETE CASCADE' +
       ');'
     );

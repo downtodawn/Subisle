@@ -5,6 +5,9 @@ import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
+import { PaymentDao } from '../data/dao/PaymentDao';
+import { PaymentItem } from '../data/models/PaymentItem';
+import { LocalDateLite } from '../utils/LocalDateLite';
 import { SummaryPeriod, SettingsManager, SortOrder } from '../data/SettingsManager';
 import { SummaryHeader } from '../components/SummaryHeader';
 import { SubscriptionCard } from '../components/SubscriptionCard';
@@ -25,6 +28,8 @@ struct Index {
   @Local period: SummaryPeriod = 'MONTH';
   @Local sortOrder: SortOrder = 'NEXT_DATE';
   @Local categoryFilter: string = '';
+  @Local dayBillIds: number[] = [];
+  @Local pendingDayIds: number[] = [];
   /** 底部导航滑块位置（vp）：拖动跟手、松手吸附 */
   @Local navIndicatorX: number = 0;
   @Local navDragging: boolean = false;
@@ -60,11 +65,27 @@ struct Index {
       this.store.pendingCategory = '';
     }
   }
+  @Monitor('store.filterDay')
+  onFilterDay(): void {
+    if (this.store.filterDay > 0) {
+      this.store.navTab = 0;
+      this.tabsController.changeIndex(0);
+    }
+    this.refreshDayBills();
+  }
   onPageShow(): void {
     // 从编辑页/其他页面返回时，重新加载数据（修复新增订阅后首页指标仍为 0 的问题）
-    this.store.reloadAll().catch((error: BusinessError) => {
+    this.store.reloadAll().then(() => this.refreshDayBills()).catch((error: BusinessError) => {
       console.error('reload failed:', JSON.stringify(error));
     });
+  }
+  private async refreshDayBills(): Promise<void> {
+    const day = this.store.filterDay;
+    if (day <= 0) { this.dayBillIds = []; this.pendingDayIds = []; return; }
+    const rows: PaymentItem[] = await PaymentDao.getAll(this.context());
+    const dayRows = rows.filter((p: PaymentItem) => p.billingDay === day && p.undo === null);
+    this.dayBillIds = dayRows.map((p: PaymentItem) => p.subscriptionId);
+    this.pendingDayIds = dayRows.filter((p: PaymentItem) => p.pending).map((p: PaymentItem) => p.subscriptionId);
   }
   private async loadSort(): Promise<void> {
     this.settings = await SettingsManager.create(this.context());
@@ -111,8 +132,10 @@ struct Index {
   }
   private visibleItems(): SubscriptionItem[] {
     const all = [...this.store.activeSubs, ...this.store.activeInstallments];
-    if (this.categoryFilter !== '') return all.filter((item: SubscriptionItem) => item.category === this.categoryFilter);
-    return all;
+    let visible = all;
+    if (this.categoryFilter !== '') visible = visible.filter((item: SubscriptionItem) => item.category === this.categoryFilter);
+    if (this.store.filterDay > 0) visible = visible.filter((item: SubscriptionItem) => this.dayBillIds.includes(item.id));
+    return visible;
   }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
@@ -234,6 +257,14 @@ struct Index {
             onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
             onCurrencyChange: (currency: string) => { this.persistCurrency(currency); },
             onStats: () => this.switchTab(1) })
+          if (this.store.filterDay > 0) {
+            Row({ space: 6 }) {
+              Text(`正在查看 ${LocalDateLite.fromEpochDay(this.store.filterDay).month}月${LocalDateLite.fromEpochDay(this.store.filterDay).day}日 账单`)
+                .fontSize(12).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
+              Text('× 显示全部').fontSize(12).fontColor($r('app.color.accent')).maxLines(1)
+                .onClick(() => { this.store.filterDay = 0; this.dayBillIds = []; this.pendingDayIds = []; });
+            }.width('100%').padding(10).borderRadius(12).backgroundColor($r('app.color.bg_card'));
+          }
           Row({ space: 8 }) {
             // P0-1：去掉「自动/手动」（用户看不懂区别），只留「全部」+「排序菜单」
             Text('全部').fontSize(13).fontColor($r('app.color.text_on_accent'))
@@ -265,13 +296,13 @@ struct Index {
             }.width('100%').padding(22).backgroundColor($r('app.color.bg_card')).borderRadius(18).alignItems(HorizontalAlign.Start);
           } else {
             ForEach(this.sortedItems(this.visibleItems()), (item: SubscriptionItem) => {
-              SubscriptionCard({ item: item, displayCurrency: this.store.displayCurrency,
+              SubscriptionCard({ item: item, displayCurrency: this.store.displayCurrency, pendingOnDay: this.pendingDayIds.includes(item.id),
                 manualMode: this.sortOrder === 'MANUAL',
                 onOpen: (id: number) => this.openEdit(id), onDelete: (id: number) => this.deleteItem(id),
                 onConfirmPaid: (id: number) => { this.confirmPaid(id); },
                 onMoveUp: (id: number) => { this.moveItem(id, -1); },
                 onMoveDown: (id: number) => { this.moveItem(id, 1); } });
-            }, (item: SubscriptionItem) => `${this.store.reloadTick}_${item.id}_${item.nextBillingDay}`);
+            }, (item: SubscriptionItem) => `${this.store.reloadTick}_${this.store.filterDay}_${item.id}_${item.nextBillingDay}_${this.pendingDayIds.includes(item.id)}`);
           }
         }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, left: 18, right: 18, bottom: 96 });
       }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart);

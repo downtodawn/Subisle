@@ -1,4 +1,6 @@
 import router from '@ohos.router';
+import { window } from '@kit.ArkUI';
+import { resourceManager } from '@kit.LocalizationKit';
 import { AppStore } from '../state/AppStore';
 import { SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { Billing } from '../domain/Billing';
@@ -40,10 +42,88 @@ export struct StatsPage {
   private readonly ringOuter: number = 100;
   private readonly ringWidth: number = 48;
   private slices: Slice[] = [];
+  /** 顶部安全区高度（vp），避免内容滚进状态栏 */
+  @Local safeTop: number = 0;
+  /** 日历双击检测（ArkTS 的 ClickEvent 没有 clickCount） */
+  private lastTapDay: number = 0;
+  private lastTapTime: number = 0;
 
   aboutToAppear(): void {
     this.selectDefaultDay();
     this.loadPayments();
+    this.updateSafeTop();
+  }
+
+  private updateSafeTop(): void {
+    try {
+      const ctx = this.getUIContext().getHostContext();
+      if (ctx === null || ctx === undefined) return;
+      window.getLastWindow(ctx).then((w: window.Window) => {
+        const area = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch(() => {});
+    } catch (error) {
+      console.error('读取安全区失败:', JSON.stringify(error));
+    }
+  }
+
+  /** 当前是否深色模式（日历三色自适应用） */
+  private isDark(): boolean {
+    try {
+      const ctx = this.getUIContext().getHostContext();
+      if (ctx !== null && ctx !== undefined) {
+        return ctx.resourceManager.getConfigurationSync().colorMode === resourceManager.ColorMode.DARK;
+      }
+    } catch (error) { /* 读不到按浅色处理 */ }
+    return false;
+  }
+  private dayPaid(day: number): number {
+    if (day <= 0) return 0;
+    const date = new LocalDateLite(this.year, this.month, day);
+    const rates = statsRates();
+    return this.paidOn(date).reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
+  }
+  private dayPending(day: number): number {
+    if (day <= 0) return 0;
+    const date = new LocalDateLite(this.year, this.month, day);
+    const rates = statsRates();
+    return this.billsOn(date).filter((p: PaymentItem) => p.pending)
+      .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
+  }
+  private cellFg(day: number): ResourceColor {
+    const dark = this.isDark();
+    if (this.dayPaid(day) > 0) return dark ? '#F87171' : '#DC2626';
+    if (this.dayPending(day) > 0) return dark ? '#FBBF24' : '#D97706';
+    return dark ? '#22C55E' : '#16A34A';
+  }
+  private cellBg(day: number): ResourceColor {
+    const dark = this.isDark();
+    if (this.dayPaid(day) > 0) return dark ? '#33DC2626' : '#14DC2626';
+    if (this.dayPending(day) > 0) return dark ? '#2EEAB308' : '#18D97706';
+    return $r('app.color.bg_card');
+  }
+  private cellBorder(day: number): ResourceColor {
+    if (!this.isDark()) return '#00000000';
+    if (this.dayPaid(day) > 0) return '#80DC2626';
+    if (this.dayPending(day) > 0) return '#80FBBF24';
+    return '#00000000';
+  }
+  private handleDayTap(day: number): void {
+    if (day <= 0) return;
+    this.selectedDay = day;
+    const now = Date.now();
+    const epoch = new LocalDateLite(this.year, this.month, day).toEpochDay();
+    if (this.lastTapDay === epoch && now - this.lastTapTime < 350) {
+      if (this.billsOn(new LocalDateLite(this.year, this.month, day)).length > 0) {
+        this.store.filterDay = epoch;
+        this.store.navTab = 0;
+      }
+      this.lastTapDay = 0;
+      this.lastTapTime = 0;
+      return;
+    }
+    this.lastTapDay = epoch;
+    this.lastTapTime = now;
   }
 
   /** 数据重载（新增/编辑/删除订阅都会触发）→ 重新拉账单并重画圆环 */
@@ -95,9 +175,12 @@ export struct StatsPage {
     this.activeSubs().forEach((sub: SubscriptionItem) => { ids.add(sub.id); });
     return ids;
   }
-  private paidOn(date: LocalDateLite): PaymentItem[] {
+  private billsOn(date: LocalDateLite): PaymentItem[] {
     const ids = this.validSubIds();
     return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay === date.toEpochDay() && ids.has(p.subscriptionId));
+  }
+  private paidOn(date: LocalDateLite): PaymentItem[] {
+    return this.billsOn(date).filter((p: PaymentItem) => !p.pending);
   }
   private subForPayment(item: PaymentItem): SubscriptionItem | undefined {
     return this.store.subs.find((s: SubscriptionItem) => s.id === item.subscriptionId);
@@ -111,25 +194,21 @@ export struct StatsPage {
     if (day <= 0) return 0;
     const date = new LocalDateLite(this.year, this.month, day);
     const rates = statsRates();
-    const paid = this.paidOn(date);
-    if (paid.length > 0) {
-      return paid.reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
-    }
-    if (date.toEpochDay() < LocalDateLite.today().toEpochDay()) return 0;
-    return this.predictedOn(date).reduce((sum: number, sub: SubscriptionItem) =>
-      sum + rates.convert(Billing.amountOn(sub, date), sub.currency, 'CNY'), 0);
+    return this.billsOn(date).reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
   private paidTotal(): number {
     const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
-    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay(); const rates = statsRates();
-    const ids = this.validSubIds();
-    return this.payments.filter((p: PaymentItem) => p.undo === null && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
+    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay();
+    const rates = statsRates(); const ids = this.validSubIds();
+    return this.payments.filter((p: PaymentItem) => p.undo === null && !p.pending && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
       .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
   private dueTotal(): number {
-    const rates = statsRates();
-    return this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
-      sum + rates.convert(Billing.upcomingCost(sub, this.viewMode === '年' ? this.yearStart() : this.monthStart(), this.viewMode === '年' ? this.yearEnd() : this.monthEnd()), sub.currency, 'CNY'), 0);
+    const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
+    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay();
+    const rates = statsRates(); const ids = this.validSubIds();
+    return this.payments.filter((p: PaymentItem) => p.undo === null && p.pending && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
+      .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
   private monthTotal(): number { return this.paidTotal() + this.dueTotal(); }
   private monthlyAvg(): number {
@@ -153,17 +232,15 @@ export struct StatsPage {
   private dayBills(): string[] {
     const date = new LocalDateLite(this.year, this.month, this.selectedDay);
     const lines: string[] = [];
-    const paid = this.paidOn(date);
-    if (paid.length > 0) {
-      paid.forEach((payment: PaymentItem) => {
-        const sub = this.subForPayment(payment);
-        lines.push(`${sub === undefined ? '订阅' : sub.name}｜${formatAmount(payment.amount, payment.currency)}`);
-      });
-      return lines;
-    }
-    this.predictedOn(date).forEach((sub: SubscriptionItem) => {
-      const amount = Billing.amountOn(sub, date);
-      lines.push(`${sub.name}｜${formatAmount(amount, sub.currency)}（预计）`);
+    const rates = statsRates();
+    this.billsOn(date).forEach((payment: PaymentItem) => {
+      const sub = this.subForPayment(payment);
+      const name = sub === undefined ? '订阅' : sub.name;
+      const status = payment.pending ? '待扣款' : '已扣款';
+      const shown = formatAmount(payment.amount, payment.currency);
+      const cny = rates.convert(payment.amount, payment.currency, 'CNY');
+      const extra = payment.currency === 'CNY' ? '' : ` ≈ ¥${cny.toFixed(2)}`;
+      lines.push(`${name}｜${shown}${extra}｜${status}`);
     });
     return lines;
   }
@@ -171,11 +248,15 @@ export struct StatsPage {
 
   // ───────── 分类占比 ─────────
   private categoryCost(category: string): number {
+    const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
+    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay();
     const rates = statsRates();
-    return this.activeSubs().filter((sub: SubscriptionItem) => sub.category === category)
-      .reduce((sum: number, sub: SubscriptionItem) => sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
+    return this.payments.filter((payment: PaymentItem) => {
+      const sub = this.subForPayment(payment);
+      return sub !== undefined && sub.category === category && payment.undo === null && payment.billingDay >= from && payment.billingDay <= to;
+    }).reduce((sum: number, payment: PaymentItem) => sum + rates.convert(payment.amount, payment.currency, 'CNY'), 0);
   }
-  private categoryTotal(): number { return this.monthlyAvg(); }
+  private categoryTotal(): number { return this.monthTotal(); }
   /** 有消费的分类，按金额从大到小 */
   private rankList(): string[] {
     const names: string[] = [];
@@ -273,7 +354,7 @@ export struct StatsPage {
     }
     this.categoryCanvas.fillStyle = this.themeColor(false);
     this.categoryCanvas.font = '33px sans-serif';
-    this.categoryCanvas.fillText(this.viewMode === '年' ? '年均支出' : '月均支出', w / 2, cy - 22);
+    this.categoryCanvas.fillText(this.viewMode === '年' ? '本年支出' : '本月支出', w / 2, cy - 22);
     this.categoryCanvas.fillStyle = this.themeColor(true);
     this.categoryCanvas.font = 'bold 69px sans-serif';
     this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 14);
@@ -301,16 +382,14 @@ export struct StatsPage {
 
   @Builder
   private legendItem(name: string) {
-    // 两行排版：上面「● 分类名」，下面「金额 (占比)」，避免名字被长金额挤成省略号
-    Column({ space: 3 }) {
-      Row({ space: 5 }) {
-        Text('●').fontSize(11).fontColor(this.colorOf(name)).maxLines(1);
-        Text(name).fontSize(15).fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
-      }.width('100%')
-      Text(`${this.money(this.categoryCost(name))}  ${(this.categoryTotal() > 0 ? this.categoryCost(name) / this.categoryTotal() * 100 : 0).toFixed(1)}%`)
-        .fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1).width('100%').textAlign(TextAlign.Start);
-    }.width('100%').alignItems(HorizontalAlign.Start)
+    // 单行紧凑：● 分类名  ¥金额 (占比%)
+    Row({ space: 4 }) {
+      Text('●').fontSize(10).fontColor(this.colorOf(name)).maxLines(1);
+      Text(name).fontSize(12).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
+        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
+      Text(`${this.money(this.categoryCost(name))} (${(this.categoryTotal() > 0 ? this.categoryCost(name) / this.categoryTotal() * 100 : 0).toFixed(1)}%)`)
+        .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1).flexShrink(1);
+    }.width('100%').alignItems(VerticalAlign.Center)
       .onClick(() => { this.store.navTab = 0; this.store.pendingCategory = name; });
   }
 
@@ -351,9 +430,9 @@ export struct StatsPage {
             .onClick(() => this.shiftMonth(1));
         }.width('100%')
         Column({ space: 7 }) {
-          Text(this.viewMode === '年' ? '本年账单' : '本月实际账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
+          Text(this.viewMode === '年' ? '本年账单' : '本月账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           Text(this.money(this.monthTotal())).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-          Text(`已付 ${this.money(this.paidTotal())} · 待付 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '年均' : '月均'}摊薄 ${this.money(this.monthlyAvg())}`)
+          Text(`已扣款 ${this.money(this.paidTotal())} · 待扣款 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '年均' : '月均'}摊薄 ${this.money(this.monthlyAvg())}`)
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
         }.width('100%').padding(15).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)
@@ -368,25 +447,21 @@ export struct StatsPage {
               Row({ space: 3 }) {
                 ForEach(this.monthCells().slice(rowIndex * 7, rowIndex * 7 + 7), (day: number, col: number) => {
                   Column({ space: 2 }) {
-                    // 有账单：日期加深加粗；无账单：正常灰
+                    // 三色：绿=无消费 / 红=已扣款 / 琥珀=待扣款（同日两者都有按红）
                     Text(day > 0 ? `${day}` : '').fontSize(12)
-                      .fontColor(day > 0 && this.dailyAmount(day) > 0 ? '#B91C1C' : $r('app.color.text_primary'))
+                      .fontColor(day > 0 ? this.cellFg(day) : $r('app.color.text_primary'))
                       .fontWeight(day > 0 && this.dailyAmount(day) > 0 ? FontWeight.Bold : FontWeight.Normal).maxLines(1);
                     if (day > 0) {
-                      if (this.dailyAmount(day) > 0) {
-                        // 有订阅/扣款：醒目红色金额（加粗）
-                        Text(this.money0(this.dailyAmount(day))).fontSize(10).fontWeight(FontWeight.Bold)
-                          .fontColor('#DC2626').maxLines(1);
-                      } else {
-                        // 无账单：绿色 ¥0 小字
-                        Text('¥0').fontSize(10).fontColor('#16A34A').maxLines(1);
-                      }
+                      Text(this.dailyAmount(day) > 0 ? this.money0(this.dailyAmount(day)) : '¥0')
+                        .fontSize(10).fontWeight(this.dailyAmount(day) > 0 ? FontWeight.Bold : FontWeight.Normal)
+                        .fontColor(this.cellFg(day)).maxLines(1);
                     }
                   }.layoutWeight(1).height(46).justifyContent(FlexAlign.Center)
-                    .backgroundColor(day > 0 && this.dailyAmount(day) > 0 ? '#FEE2E2' : $r('app.color.bg_card'))
+                    .backgroundColor(day > 0 ? this.cellBg(day) : $r('app.color.bg_card'))
                     .border({ width: 0.5, color: '#22000000' })
+                    .border({ width: day > 0 ? 0.8 : 0, color: day > 0 ? this.cellBorder(day) : '#00000000' })
                     .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(8)
-                    .onClick(() => { if (day > 0) this.selectedDay = day; });
+                    .onClick(() => this.handleDayTap(day));
                 }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}`);
               }.width('100%')
             }, (_day: number, row: number) => `week_${row}`)
@@ -440,8 +515,8 @@ export struct StatsPage {
 .clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
-      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, bottom: 136, left: 18, right: 18 })
-    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart)
+      }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 170, left: 18, right: 18 })
+    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).padding({ top: this.safeTop }).clip(true)
     }
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])

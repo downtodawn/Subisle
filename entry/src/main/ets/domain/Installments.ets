@@ -120,7 +120,7 @@ export class Installments {
     const next = new SubscriptionItem();
     next.id = sub.id; next.name = sub.name; next.iconType = sub.iconType; next.iconValue = sub.iconValue; next.color = sub.color;
     next.amount = sub.amount; next.currency = sub.currency; next.cycleCount = sub.cycleCount; next.cycleUnit = sub.cycleUnit;
-    next.nextBillingDay = sub.nextBillingDay; next.anchorDay = sub.anchorDay; next.payMethod = sub.payMethod; next.kind = sub.kind;
+    next.nextBillingDay = sub.nextBillingDay; next.chargeStartDay = sub.chargeStartDay; next.anchorDay = sub.anchorDay; next.payMethod = sub.payMethod; next.kind = sub.kind;
     next.autoRenew = sub.autoRenew; next.category = sub.category; next.remindEnabled = sub.remindEnabled; next.remindDaysBefore = sub.remindDaysBefore;
     next.active = sub.active; next.note = sub.note; next.presetKey = sub.presetKey; next.remindedForDay = sub.remindedForDay;
     next.overdueNotifiedDay = sub.overdueNotifiedDay; next.createdAt = sub.createdAt; next.sortIndex = sub.sortIndex;

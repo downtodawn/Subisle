@@ -28,6 +28,17 @@ export struct SummaryHeader {
   private ranked(): SubscriptionItem[] {
     const rows = [...this.items]; rows.sort((a: SubscriptionItem, b: SubscriptionItem) => this.monthly(b) - this.monthly(a)); return rows.slice(0, 3);
   }
+  private roundedPercents(): number[] {
+    const ranked = this.ranked();
+    const total = this.items.reduce((sum: number, row: SubscriptionItem) => sum + this.monthly(row), 0);
+    const raw: number[] = ranked.map((item: SubscriptionItem) => total <= 0 ? 0 : this.monthly(item) / total * 100);
+    const vals: number[] = raw.map((value: number) => Math.floor(value));
+    let left = Math.max(0, 100 - vals.reduce((sum: number, value: number) => sum + value, 0));
+    const order: number[] = raw.map((_value: number, index: number) => index);
+    order.sort((a: number, b: number) => (raw[b] - vals[b]) - (raw[a] - vals[a]));
+    for (let i = 0; i < left && order.length > 0; i++) vals[order[i % order.length]]++;
+    return vals;
+  }
   private share(item: SubscriptionItem): number {
     const total = this.items.reduce((sum: number, row: SubscriptionItem) => sum + this.monthly(row), 0);
     return total <= 0 ? 0 : this.monthly(item) / total * 100;
@@ -97,19 +108,19 @@ export struct SummaryHeader {
       }.width('100%').height(8).backgroundColor('#FFFFFF').opacity(0.18).borderRadius(4)
       // 两列换行：订阅多了也不会把后面的挤成 0 宽（原来 4 条时最后一条看不见）
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-        ForEach(this.ranked(), (item: SubscriptionItem) => {
+        ForEach(this.ranked(), (item: SubscriptionItem, index: number) => {
           Row({ space: 3 }) {
             Text('●').fontSize(9).fontColor(this.color(item)).maxLines(1);
             Text(item.name).fontSize(10).fontColor('#FFFFFF').maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
-            Text(`${Math.round(this.share(item))}%`).fontSize(10).fontColor('#FFFFFF').maxLines(1);
+            Text(`${this.roundedPercents()[index]}%`).fontSize(10).fontColor('#FFFFFF').maxLines(1);
           }.width('50%').padding({ top: 1, bottom: 1 });
         }, (item: SubscriptionItem) => `${item.id}_${item.name}`);
         if (this.items.length > 3) {
           Row({ space: 3 }) {
             Text('●').fontSize(9).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
             Text('其他').fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
-            Text(`${Math.round(this.othersShare())}%`).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
+            Text(`${Math.max(0, 100 - this.roundedPercents().reduce((sum: number, value: number) => sum + value, 0))}%`).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
           }.width('50%').padding({ top: 1, bottom: 1 });
         }
       }.width('100%')
