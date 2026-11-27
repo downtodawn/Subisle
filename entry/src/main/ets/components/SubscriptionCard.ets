@@ -79,9 +79,6 @@ export struct SubscriptionCard {
         }.layoutWeight(1).alignItems(HorizontalAlign.Start);
         Column({ space: 4 }) {
           Text(formatAmount(this.item.amount, this.item.currency)).fontSize(14).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-          if (this.convertedText().length > 0) {
-            Text(this.convertedText()).fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(1);
-          }
           Text(Billing.cycleText(this.item)).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
           Button('⋯').height(27).fontSize(16).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_page')).onClick(() => { this.showActions = !this.showActions; });
         }.alignItems(HorizontalAlign.End);
