@@ -1444,3 +1444,15 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 2. 右上角「＋ 自定义」改回紫蓝渐变胶囊：高 33vp、圆角 17、`#6366F1 → #4F46E5`、13fp 粗体白字、轻投影
 3. 分类栏 `.fadingEdge` 渐隐长度 36 → **52vp**（原生透明渐隐，深浅色自适应）
 状态：`build-dsh.bat` BUILD SUCCESSFUL；HAP 已产出但未安装（用户要求 12 点后再装机验证）
+
+## 2026-11-27 23:35 4 项修复（扣款日默认今天 / 图标闪烁 / 状态栏穿透 / 占比口径）
+1. **扣款日期默认今天**：`effectiveNextDate()` 新增逻辑改为 `LocalDateLite.today()`；`save()` 里新增分支的 next 也用 today
+   （不再 `shiftDate(today, count, unit)`）。真机验证：新增表单显示 2026-11-27，切「年」后日期不变 ✅
+2. **图标闪烁**：`SubIcon` 两个 `Image` 都加 `.syncLoad(true)`，且只有文字图标时才铺纯色底
+   （`PRESET/IMAGE` 时 transparent）；首页卡片 `ForEach` key 去掉 `reloadTick` 改为 `id_iconValue_filterDay_nextBillingDay_pending`
+   真机连切 5 次首页↔统计，图标稳定不再变纯色块 ✅
+3. **状态栏穿透**：统计页 Scroll 的 `.padding({top: safeTop})` 改 `.margin({top: safeTop}).clip(true)`；设置页同样加
+   `.margin({top: safeTop}).clip(true)`。真机上滑后内容在状态栏下方干净截断 ✅
+4. **分类占比口径**：标题文案 `（按月均成本）` → `（按本月账单统计，含待扣款）`，并放宽到 2 行；圆环与「本月账单」同源
+   （`categoryCost` 含 pending，`categoryTotal = monthTotal = 已扣 + 待扣`）。真机：本月只加了一笔今日 10 元，圆环总额 ¥10.00 与本月账单一致 ✅
+清理：验证用的「测试今日」临时订阅已从库里删除（subscriptions 恢复 3 条）

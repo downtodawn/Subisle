@@ -489,8 +489,8 @@ export struct StatsPage {
         Column({ space: 10 }) {
           Column({ space: 3 }) {
             Text('分类占比').fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-            Text(this.viewMode === '年' ? '★ 仅显示本年有消费的分类，无消费则不展示（按年成本）' : '★ 仅显示本月有消费的分类，无消费则不展示（按月均成本）')
-              .fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(1);
+            Text(this.viewMode === '年' ? '★ 仅显示本年有消费的分类，无消费则不展示（按年成本）' : '★ 仅显示本月有消费的分类，无消费则不展示（按本月账单统计，含待扣款）')
+              .fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(2);
           }.width('100%').alignItems(HorizontalAlign.Start)
           Canvas(this.categoryCanvas)
             .width('100%').height((this.ringOuter + 18) * 2)
@@ -516,7 +516,7 @@ export struct StatsPage {
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
 .shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 170, left: 18, right: 18 })
-    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).padding({ top: this.safeTop }).clip(true)
+    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).margin({ top: this.safeTop }).clip(true)
     }
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])

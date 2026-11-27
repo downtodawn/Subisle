@@ -268,11 +268,11 @@ struct EditPage {
     });
   }
 
-  /** 计算当前应显示的扣款日（优先用户选的，否则按周期推算） */
+  /** 计算当前应显示的扣款日：用户选过就用它；新增默认「今天」；编辑沿用原值 */
   private effectiveNextDate(): LocalDateLite {
     if (this.nextBillingEpoch > 0) return LocalDateLite.fromEpochDay(this.nextBillingEpoch);
     if (this.editId > 0) return LocalDateLite.fromEpochDay(this.item.nextBillingDay);
-    return this.shiftDate(LocalDateLite.today(), Math.max(1, Number(this.cycleCountText) || 1), this.cycleUnit);
+    return LocalDateLite.today();
   }
 
   private async save(): Promise<void> {
@@ -317,9 +317,10 @@ struct EditPage {
     this.item.color = Number.parseInt(this.iconColor.replace('#', ''), 16) | 0xFF000000;
     this.item.presetKey = this.presetKey.length > 0 ? this.presetKey : null;
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
+    // 扣款日就是用户在表单里选的那天（新增默认今天），不随周期自动往后跳
     const next = this.nextBillingEpoch > 0
       ? LocalDateLite.fromEpochDay(this.nextBillingEpoch)
-      : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : this.shiftDate(today, count, this.cycleUnit));
+      : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : today);
     this.item.chargeStartDay = next.toEpochDay();
     this.item.nextBillingDay = next.toEpochDay();
     this.item.anchorDay = next.day;
