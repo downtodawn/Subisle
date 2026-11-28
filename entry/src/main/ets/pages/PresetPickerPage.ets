@@ -64,7 +64,9 @@ struct PresetPickerPage {
   private chipX: Map<number, number> = new Map<number, number>();
   private sectionY: Map<number, number> = new Map<number, number>();
   private contentH: number = 0;
-  private listHeight: number = 0;
+  private viewportHeight: number = 0;
+  /** 9 个分组的真实高度（vp），未测到前用 0 兜底 */
+  private groupHeights: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   private lastFirstIndex: number = 0;
   private viewportH: number = 0;
   /** 点击分类后的标题高亮（600ms） */
@@ -91,8 +93,10 @@ struct PresetPickerPage {
     this.activeIndex = index;
     this.keyword = '';
     this.isManualClick = true;
+    let y: number = 0;
+    for (let i = 0; i < index; i++) y += (this.groupHeights[i] > 0 ? this.groupHeights[i] : 240);
     try {
-      this.scroller.scrollToIndex(index, true, ScrollAlign.START);
+      this.scroller.scrollTo({ xOffset: 0, yOffset: y, animation: true });
     } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
     // 只有用户再次按下列表才解锁（见 Scroll.onTouch），点击后标签稳稳停住
     this.flashSection = this.categories[index] ?? '';
@@ -101,6 +105,45 @@ struct PresetPickerPage {
   }
 
   /** 滚动跟随：把当前分组同步到标签并让标签栏居中 */
+  /** 记录某分组高度 */
+  private setGroupHeight(index: number, h: number): void {
+    if (index < 0 || index >= this.groupHeights.length) return;
+    this.groupHeights[index] = h;
+  }
+
+  /** 总内容高度（未测到的分组用已知值兜底） */
+  private totalGroupHeight(): number {
+    let sum: number = 0;
+    let known: number = 0;
+    let knownCount: number = 0;
+    for (const h of this.groupHeights) {
+      if (h > 0) { sum += h; known = h; knownCount++; }
+    }
+    const fallback: number = knownCount > 0 ? known : 240;
+    return sum + fallback * (this.groupHeights.length - knownCount);
+  }
+
+  /** 全局扫描线：progress 越靠底越大，扫描点落在哪个分组就高亮哪个（无末段特判） */
+  private applyScanLine(): void {
+    const total: number = this.totalGroupHeight();
+    const viewport: number = this.viewportHeight > 0 ? this.viewportHeight : 700;
+    const maxScroll: number = Math.max(1, total - viewport);
+    let offset: number = 0;
+    try { offset = this.scroller.currentOffset().yOffset; } catch (error) { return; }
+    const clamped: number = Math.max(0, Math.min(offset, maxScroll));
+    const progress: number = clamped / maxScroll;
+    const scanY: number = Math.min(total - 1, clamped + progress * viewport);
+    let acc: number = 0;
+    let target: number = 0;
+    for (let i = 0; i < this.groupHeights.length; i++) {
+      const h: number = this.groupHeights[i] > 0 ? this.groupHeights[i] : 240;
+      target = i;
+      if (scanY >= acc && scanY < acc + h) break;
+      acc += h;
+    }
+    if (target !== this.activeIndex) this.syncActive(target);
+  }
+
   private syncActive(index: number): void {
     const maxIndex: number = this.categories.length - 1;
     if (index < 0 || index > maxIndex) return;
@@ -216,26 +259,6 @@ struct PresetPickerPage {
    * 1) 「出行」底边贴着视口底（真触底）→ 高亮最后一项；
    * 2) 否则取「标题已经越过视口 30% 线」里最靠下的那一个分组（firstIndex 附近扫描，最多 3 次调用）。
    */
-  private applyBottomAwareIndex(firstIndex: number): void {
-    const last: number = this.categories.length - 1;
-    const line: number = this.listHeight * 0.30;
-    let target: number = Math.max(0, Math.min(last, firstIndex));
-    try {
-      const items = this.categories.length;
-      const travel = this.scroller.getItemRect(last);
-      if (travel.height > 0 && travel.y + travel.height <= this.listHeight + 8) {
-        target = last;
-      } else {
-        const from: number = Math.max(0, firstIndex - 1);
-        const to: number = Math.min(items - 1, firstIndex + 1);
-        for (let i = from; i <= to; i++) {
-          const rect = this.scroller.getItemRect(i);
-          if (rect.height > 0 && rect.y <= line) target = i;
-        }
-      }
-    } catch (error) { /* 布局未就绪 */ }
-    if (target !== this.activeIndex) this.syncActive(target);
-  }
 
   /** Scroll 没有 onScrollIndex：200ms 轮询偏移量，算当前分组并让标签跟随 */
   private startPolling(): void {
@@ -243,19 +266,7 @@ struct PresetPickerPage {
     this.pollTimer = setInterval(() => {
       if (this.isManualClick) return;
       try {
-        const offset: number = this.scroller.currentOffset().yOffset;
-        const maxOffset: number = Math.max(0, this.contentH - this.viewportH);
-        const remain: number = maxOffset - offset;
-        let current: number = 0;
-        this.categories.forEach((section: string, index: number) => {
-          const y: number | undefined = this.sectionY.get(index);
-          if (y !== undefined && offset + 90 >= y) current = index;
-        });
-        // 还没真正触底时，别把最后一项（出行）点亮：让它停在「学习」
-        if (remain > 12 && current >= this.categories.length - 1) current = this.categories.length - 2;
-        // 触底则点亮最后一项
-        if (remain <= 12) current = this.categories.length - 1;
-        this.syncActive(current);
+        this.applyScanLine();
       } catch (error) { /* 滚动器未就绪 */ }
     }, 200);
   }
@@ -266,6 +277,7 @@ struct PresetPickerPage {
 
   aboutToAppear(): void {
     this.initSafeTop();
+    this.startPolling();
   }
 
   private pollTimer: number = -1;
@@ -335,36 +347,36 @@ struct PresetPickerPage {
         .margin({ bottom: 10 })
       }
 
-      // 内容：List（每组一个 ListItem），滚动高亮用 getItemRect 精确判定
-      List({ scroller: this.scroller, space: 0 }) {
-        if (this.keyword.trim().length > 0) {
-          ListItem() {
+      // 内容：Scroll + Column（不虚拟化，9 个分组高度全部可测；高亮用全局扫描线公式）
+      Scroll(this.scroller) {
+        Column() {
+          if (this.keyword.trim().length > 0) {
             this.resultGrid(this.listOf('搜索结果'), '搜索结果')
-          }
-        } else {
-          ForEach(this.categories, (section: string) => {
-            ListItem() {
+          } else {
+            ForEach(this.categories, (section: string, index: number) => {
               Column() {
                 this.groupHeader(section)
                 this.groupGrid(section)
-              }.width('100%')
-            }
-          }, (section: string) => section)
+              }
+              .width('100%')
+              .onAreaChange((_o: Area, na: Area) => {
+                const h: number = Number(na.height);
+                if (!Number.isNaN(h) && h > 0) this.setGroupHeight(index, h);
+              })
+            }, (section: string) => section)
+          }
         }
+        .width('100%').padding({ bottom: 40 })
       }
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
-      .cachedCount(2)
+      .align(Alignment.TopStart)
       .edgeEffect(EdgeEffect.None)
+      .scrollable(ScrollDirection.Vertical)
       .onAreaChange((_o: Area, na: Area) => {
         const h: number = Number(na.height);
-        if (!Number.isNaN(h)) this.listHeight = h;
-      })
-      .onScrollIndex((first: number) => {
-        this.lastFirstIndex = first;
-        if (this.isManualClick) return;      // 点击锁定期间不回写
-        this.syncActive(first);              // 标题越过视口顶部的那个分组 = 当前高亮
+        if (!Number.isNaN(h) && h > 0) this.viewportHeight = h;
       })
       .onTouch((event: TouchEvent) => {
         if (event.type === TouchType.Down) this.isManualClick = false;

@@ -1632,3 +1632,15 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
   - 好处：游戏→学习→出行 严格按滚动顺序亮，不会跳
   - 取舍：若最后一段（出行）标题升不到顶部（内容不够高），高亮会停在「学习」——这是物理位置决定的
 - 点击锁定不变：`isManualClick` 只在 List 的 Touch Down 解锁
+
+## 2026-11-29 00:40 添加订阅：全局扫描线统一计算高亮（按用户方案，彻底删补丁）
+1. 内容容器改 **Scroll + Column**（不虚拟化），`viewportHeight` 由 Scroll.onAreaChange 记录；
+   9 个分组各自 `onAreaChange` 写入 `groupHeights[0..8]`（未测到用已知值兜底）
+2. `applyScanLine()`（200ms 轮询调用，因为本机 Scroll 的 onDidScroll 不回调）：
+   - `total = sum(groupHeights)`，`maxScroll = max(1, total - viewport)`
+   - `offset` 限幅后 `progress = offset / maxScroll`
+   - `scanY = min(total-1, offset + progress*viewport)`
+   - 落在哪个分组区间就高亮哪个，**没有任何末段 if/else、没有 onReachEnd**
+3. 点击标签：`isManualClick = true` + 立即高亮 + 按累计 groupHeights 滚到该分组顶部；只有用户手指按下列表才解锁
+真机验证（逐步截图 10 步）：高亮严格依次 影视→音乐→AI→云存储→购物→社交→游戏→学习→出行，无跳动；
+底部点「游戏」→ 高亮游戏并滚到「游戏 8」标题，不回跳 ✅
