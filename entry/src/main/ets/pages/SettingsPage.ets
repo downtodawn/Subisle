@@ -249,9 +249,8 @@ export struct SettingsPage {
           }, (line: string) => line)
         }.width('100%').alignItems(HorizontalAlign.Start)
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
+.alignItems(HorizontalAlign.Start)
 
       // ───── 分组二：提醒与日历 ─────
       this.groupTitle('提醒与日历')
@@ -282,9 +281,8 @@ export struct SettingsPage {
             .onClick(() => this.enableNotifications())
         }.width('100%')
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
+.alignItems(HorizontalAlign.Start)
 
       // ───── 分组三：外观与数据 ─────
       this.groupTitle('外观与数据')
@@ -321,16 +319,16 @@ export struct SettingsPage {
           });
         })
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
+.alignItems(HorizontalAlign.Start)
 
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
     }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 130, left: 20, right: 20 })
     }
     .width('100%').height('100%')
     .scrollBar(BarState.Off).align(Alignment.TopStart)
-    .margin({ top: this.safeTop }).clip(true)
+    .margin({ top: this.safeTop })
+    .scrollable(ScrollDirection.Vertical).edgeEffect(EdgeEffect.None)
     }
     .width('100%').height('100%')
     .bindContentCover(this.showCalendarDiagnosis, this.diagnosisOverlay(), {

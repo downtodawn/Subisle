@@ -313,7 +313,8 @@ struct Index {
             }, (item: SubscriptionItem) => `${item.id}_${item.iconValue}_${this.store.filterDay}_${item.nextBillingDay}_${this.pendingDayIds.includes(item.id)}`);
           }
         }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, left: 18, right: 18, bottom: 96 });
-      }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart);
+      }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart)
+        .scrollable(ScrollDirection.Vertical).edgeEffect(EdgeEffect.None);
       }
       TabContent() {
         StatsPage()

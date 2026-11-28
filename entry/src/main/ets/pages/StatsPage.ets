@@ -419,7 +419,7 @@ export struct StatsPage {
             }, (mode: string) => mode);
           }.padding(3).borderRadius(18)
             .backgroundColor($r('app.color.card_solid'))
-            .clip(true)
+            
             .border({ width: 0.8, color: $r('app.color.glass_stroke') })
           Blank()
         }.width('100%')
@@ -445,9 +445,8 @@ export struct StatsPage {
           Text(`已扣款 ${this.money(this.paidTotal())} · 待扣款 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '全年预计' : '月均摊薄'} ${this.money(this.monthlyAvg())}`)
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
         }.width('100%').padding(15).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
+.alignItems(HorizontalAlign.Start)
         if (this.viewMode === '月') {
           Column({ space: 6 }) {
             Row() { ForEach(['一', '二', '三', '四', '五', '六', '日'], (name: string) => {
@@ -476,9 +475,8 @@ export struct StatsPage {
               }.width('100%')
             }, (_day: number, row: number) => `week_${row}`)
           }.width('100%').padding(10).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 })
+
           Column({ space: 8 }) {
             Text(this.selectedTitle()).fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
             if (this.dayBills().length === 0) {
@@ -490,9 +488,8 @@ export struct StatsPage {
             }
             Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
           }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
+.alignItems(HorizontalAlign.Start)
         }
 
         // ───── 分类占比（厚圆环 + 圆心总额 + 双列图例）─────
@@ -522,11 +519,11 @@ export struct StatsPage {
             Text('还没有消费记录').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           }
         }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.clip(true)
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 24, color: $r('app.color.glass_shadow'), offsetY: 8 }).alignItems(HorizontalAlign.Start)
+.alignItems(HorizontalAlign.Start)
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 170, left: 18, right: 18 })
-    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).margin({ top: this.safeTop }).clip(true)
+    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).margin({ top: this.safeTop })
+      .scrollable(ScrollDirection.Vertical).edgeEffect(EdgeEffect.None)
     }
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
