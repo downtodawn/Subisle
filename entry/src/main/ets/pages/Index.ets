@@ -250,8 +250,8 @@ struct Index {
     .position({ x: 0, y: 0 })
     .zIndex(30)
     .hitTestBehavior(HitTestMode.None)
-    Tabs({ index: this.store.navTab, controller: this.tabsController }) {
-      TabContent() {
+    Stack() {
+      if (this.store.navTab === 0) {
       Scroll() {
         Column({ space: 14 }) {
           Row({ space: 10 }) {
@@ -330,14 +330,12 @@ struct Index {
         }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, left: 18, right: 18, bottom: 96 });
       }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart)
         .scrollable(ScrollDirection.Vertical).edgeEffect(EdgeEffect.None).friction(0.6);
-      }
-      TabContent() {
+      } else if (this.store.navTab === 1) {
         StatsPage()
-      }
-      TabContent() {
+      } else {
         SettingsPage()
       }
-    }.barHeight(0).scrollable(false).cachedMaxCount(1, TabsCacheMode.CACHE_BOTH_SIDE).width('100%').height('100%').onChange((index: number) => { if (index !== this.store.navTab) this.store.navTab = index; })
+    }.width('100%').height('100%')
       // 底部毛玻璃胶囊：收窄为「悬浮岛」（240~256vp），内部仅系统 SymbolGlyph 图标 + 文字 + 跟手光晕
       Stack({ alignContent: Alignment.Start }) {
         // 跟手光晕（羽化半径约 60vp，松手 220ms 熄灭）
