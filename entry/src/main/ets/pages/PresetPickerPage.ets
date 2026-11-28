@@ -63,6 +63,10 @@ struct PresetPickerPage {
   /** 每个分类胶囊的横向 x（用于让顶部标签栏自动滑动到当前分类） */
   private chipX: Map<number, number> = new Map<number, number>();
   private sectionY: Map<number, number> = new Map<number, number>();
+  private contentH: number = 0;
+  private viewportH: number = 0;
+  /** 点击分类后的标题高亮（600ms） */
+  @Local flashSection: string = '';
 
   /** 各分区在内容容器里的真实 y 坐标（onAreaChange 实测，用于精确跳转） */
 
@@ -89,7 +93,9 @@ struct PresetPickerPage {
     try {
       this.scroller.scrollTo({ xOffset: 0, yOffset: y === undefined ? 0 : Math.max(0, y - 4), animation: true });
     } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
-    setTimeout(() => { this.isManualClick = false; }, 500);
+    // 只有用户再次按下列表才解锁（见 Scroll.onTouch），点击后标签稳稳停住
+    this.flashSection = this.categories[index] ?? '';
+    setTimeout(() => { this.flashSection = ''; }, 600);
     this.centerChip(index);
   }
 
@@ -125,21 +131,35 @@ struct PresetPickerPage {
   private groupHeader(section: string) {
     Row({ space: 8 }) {
       Text(section).fontSize(16).fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.text_primary')).maxLines(1)
+        .fontColor(this.flashSection === section ? $r('app.color.accent') : $r('app.color.text_primary')).maxLines(1)
       Text(`${this.listOf(section).length}`).fontSize(11)
-        .fontColor($r('app.color.text_secondary')).maxLines(1)
+        .fontColor(this.flashSection === section ? $r('app.color.accent') : $r('app.color.text_secondary')).maxLines(1)
     }
     .width('100%').padding({ left: 18, right: 18, top: 14, bottom: 8 })
     .justifyContent(FlexAlign.Start)
+    .borderRadius(10)
+    .backgroundColor(this.flashSection === section ? '#223B82F6' : '#00000000')
+    .animation({ duration: 200, curve: Curve.EaseOut })
   }
 
-  /** 一个分类的图标网格（4 列换行） */
+  /** 把一组图标按 4 个一行切成固定行（Row 定高，避免 Flex wrap 高度测量不准） */
+  private groupRows(section: string): number[] {
+    const count: number = this.listOf(section).length;
+    const rows: number[] = [];
+    for (let i = 0; i < Math.ceil(count / 4); i++) rows.push(i);
+    return rows;
+  }
+
   @Builder
   private groupGrid(section: string) {
-    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-      ForEach(this.listOf(section), (preset: PresetApp) => {
-        this.presetTile(preset)
-      }, (preset: PresetApp) => `${section}_${preset.key}`)
+    Column({ space: 2 }) {
+      ForEach(this.groupRows(section), (row: number) => {
+        Row() {
+          ForEach(this.listOf(section).slice(row * 4, row * 4 + 4), (preset: PresetApp) => {
+            this.presetTile(preset)
+          }, (preset: PresetApp) => `${section}_${preset.key}`)
+        }.width('100%').height(96).alignItems(VerticalAlign.Top)
+      }, (row: number) => `${section}_row_${row}`)
     }
     .width('100%').padding({ left: 18, right: 18 })
   }
@@ -174,7 +194,7 @@ struct PresetPickerPage {
         .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%').textAlign(TextAlign.Center)
     }
-    .width('25%').padding({ top: 8, bottom: 10 })
+    .width('25%').height(96).padding({ top: 8, bottom: 10 })
     .onClick(() => this.goPreset(preset));
   }
 
@@ -197,11 +217,17 @@ struct PresetPickerPage {
       if (this.isManualClick) return;
       try {
         const offset: number = this.scroller.currentOffset().yOffset;
+        const maxOffset: number = Math.max(0, this.contentH - this.viewportH);
+        const remain: number = maxOffset - offset;
         let current: number = 0;
         this.categories.forEach((section: string, index: number) => {
           const y: number | undefined = this.sectionY.get(index);
-          if (y !== undefined && offset + 80 >= y) current = index;
+          if (y !== undefined && offset + 90 >= y) current = index;
         });
+        // 还没真正触底时，别把最后一项（出行）点亮：让它停在「学习」
+        if (remain > 12 && current >= this.categories.length - 1) current = this.categories.length - 2;
+        // 触底则点亮最后一项
+        if (remain <= 12) current = this.categories.length - 1;
         this.syncActive(current);
       } catch (error) { /* 滚动器未就绪 */ }
     }, 200);
@@ -307,6 +333,10 @@ struct PresetPickerPage {
           }
         }
         .width('100%').padding({ bottom: 40 })
+        .onAreaChange((_o: Area, na: Area) => {
+          const h: number = Number(na.height);
+          if (!Number.isNaN(h)) this.contentH = h;
+        })
       }
       .width('100%')
       .layoutWeight(1)
@@ -314,10 +344,13 @@ struct PresetPickerPage {
       .align(Alignment.TopStart)
       .edgeEffect(EdgeEffect.None)
       .scrollable(ScrollDirection.Vertical)
+      .onAreaChange((_o: Area, na: Area) => {
+        const h: number = Number(na.height);
+        if (!Number.isNaN(h)) this.viewportH = h;
+      })
       .onTouch((event: TouchEvent) => {
         if (event.type === TouchType.Down) this.isManualClick = false;
       })
-      .width('100%').height('100%')
     }
     .width('100%').height('100%')
     }
