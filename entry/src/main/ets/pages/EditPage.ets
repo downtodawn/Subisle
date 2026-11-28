@@ -40,6 +40,9 @@ struct EditPage {
   @Local syncToCalendar: boolean = false;
   @Local note: string = '';
   @Local iconPickerOpen: boolean = false;
+  /** 自绘日期弹窗：40% 黑蒙层 + 系统 DatePicker 滚轮 */
+  @Local datePickerOpen: boolean = false;
+  @Local dateDraft: number = 0;
   @Local iconTab: number = 0;
   @Local iconSearch: string = '';
   @Local iconTextInput: string = '';
@@ -435,6 +438,7 @@ struct EditPage {
   }
 
   build() {
+    Stack({ alignContent: Alignment.TopStart }) {
     Column({ space: 10 }) {
       Row() {
         Text('取消').fontSize(15).fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back())
@@ -530,15 +534,8 @@ struct EditPage {
             Text(this.effectiveNextDate().toIsoString() + '  ▸')
               .fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1).padding(14).width('100%').backgroundColor($r('app.color.bg_card')).borderRadius(10)
               .onClick(() => {
-                const cur = this.effectiveNextDate();
-                DatePickerDialog.show({
-                  start: new Date(cur.year - 10, cur.month - 1, cur.day),
-                  end: new Date(cur.year + 10, cur.month - 1, cur.day),
-                  selected: new Date(cur.year, cur.month - 1, cur.day),
-                  onDateAccept: (value: Date) => {
-                    this.nextBillingEpoch = new LocalDateLite(value.getFullYear(), value.getMonth() + 1, value.getDate()).toEpochDay();
-                  }
-                });
+                this.dateDraft = this.effectiveNextDate().toEpochDay();
+                this.datePickerOpen = true;
               })
             Column() {
               Row() {
@@ -695,5 +692,48 @@ struct EditPage {
       }
     }
     .width('100%').height('100%').padding({ top: this.safeTop + 8, bottom: 36, left: 16, right: 16 })
+
+    // 扣款日期弹窗：40% 黑蒙层 + 滚轮（避免和下方表单文字叠在一起发花）
+    if (this.datePickerOpen) {
+      Column() {
+        Column({ space: 10 }) {
+          Text('选择扣款日期').fontSize(16).fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary')).maxLines(1)
+          DatePicker({
+            start: new Date(this.effectiveNextDate().year - 10, 0, 1),
+            end: new Date(this.effectiveNextDate().year + 10, 11, 31),
+            selected: new Date(LocalDateLite.fromEpochDay(this.dateDraft).year,
+              LocalDateLite.fromEpochDay(this.dateDraft).month - 1,
+              LocalDateLite.fromEpochDay(this.dateDraft).day)
+          })
+            .onChange((value: DatePickerResult) => {
+              const y: number = value.year ?? LocalDateLite.fromEpochDay(this.dateDraft).year;
+              const m: number = value.month ?? 0;
+              const d: number = value.day ?? 1;
+              this.dateDraft = new LocalDateLite(y, m + 1, d).toEpochDay();
+            })
+          Row({ space: 10 }) {
+            Text('取消').fontSize(15).fontColor($r('app.color.text_secondary'))
+              .layoutWeight(1).textAlign(TextAlign.Center).height(42).borderRadius(21)
+              .backgroundColor($r('app.color.bg_page'))
+              .onClick(() => { this.datePickerOpen = false; })
+            Text('确定').fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_on_accent'))
+              .layoutWeight(1).textAlign(TextAlign.Center).height(42).borderRadius(21)
+              .backgroundColor($r('app.color.accent'))
+              .onClick(() => {
+                this.nextBillingEpoch = this.dateDraft;
+                this.datePickerOpen = false;
+              })
+          }.width('100%')
+        }
+        .width('86%').constraintSize({ maxWidth: 520 }).padding(18)
+        .backgroundColor($r('app.color.card_solid')).borderRadius(20)
+      }
+      .width('100%').height('100%')
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor('#66000000')
+    }
+    }
+    .width('100%').height('100%')
   }
 }

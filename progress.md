@@ -1509,3 +1509,9 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 3. 卡片去掉 `.clip(true)`（少一层离屏裁切）
 4. 三个主滚动容器显式 `.scrollable(ScrollDirection.Vertical)` + `.edgeEffect(EdgeEffect.None)`（去掉弹簧回弹，避免"刚手/回弹慢"的错觉）
 真机：界面观感基本一致（卡片更"哑光"），已装机。
+
+## 2026-11-28 21:58 扣款日期弹窗改自绘（40% 黑蒙层）
+- EditPage 根节点包 `Stack`，新增 `datePickerOpen/dateDraft` 状态
+- 点击「扣款日期」不再用系统 `DatePickerDialog`，改弹自绘层：`#66000000`（40% 黑）全屏蒙层 + 圆角面板 + 系统 `DatePicker` 滚轮 + 取消/确定
+- 确定 → 写回 `nextBillingEpoch` 并刷新字段；取消/点蒙层关闭
+- 真机验证：弹层蒙层正常压暗表单、滚轮居中当前日期、确定后字段保持 `2026-11-28`、返回无残留 ✅
