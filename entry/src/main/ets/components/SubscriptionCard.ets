@@ -85,6 +85,7 @@ export struct SubscriptionCard {
         }.alignItems(HorizontalAlign.End);
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .onClick(() => this.onOpen(this.item.id));
       if (this.showActions) {
         Row({ space: 6 }) {

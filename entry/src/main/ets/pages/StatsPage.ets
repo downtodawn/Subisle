@@ -499,6 +499,7 @@ export struct StatsPage {
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
         }.width('100%').padding(15).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .alignItems(HorizontalAlign.Start)
         if (this.viewMode === '月') {
           Column({ space: 6 }) {
@@ -529,6 +530,7 @@ export struct StatsPage {
             }, (_day: number, row: number) => `week_${row}`)
           }.width('100%').padding(10).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 
           Column({ space: 8 }) {
             Text(this.selectedTitle()).fontSize(15).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
@@ -542,6 +544,7 @@ export struct StatsPage {
             Row() { Text('合计').fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1); Text(this.money(this.dayTotal())).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1); }
           }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .alignItems(HorizontalAlign.Start)
         }
 
@@ -576,6 +579,7 @@ export struct StatsPage {
           }
         }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .alignItems(HorizontalAlign.Start)
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 170, left: 18, right: 18 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).margin({ top: this.safeTop })

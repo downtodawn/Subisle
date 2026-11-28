@@ -258,6 +258,7 @@ export struct SettingsPage {
         }.width('100%').alignItems(HorizontalAlign.Start)
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .alignItems(HorizontalAlign.Start)
 
       // ───── 分组二：提醒与日历 ─────
@@ -290,6 +291,7 @@ export struct SettingsPage {
         }.width('100%')
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .alignItems(HorizontalAlign.Start)
 
       // ───── 分组三：外观与数据 ─────
@@ -308,7 +310,8 @@ export struct SettingsPage {
             })
         }.width('100%')
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.border({ width: 0.8, color: $r('app.color.glass_stroke') }).alignItems(HorizontalAlign.Start)
+.border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 }).alignItems(HorizontalAlign.Start)
 
       this.groupTitle('外观与数据')
       Column({ space: 10 }) {
@@ -345,6 +348,7 @@ export struct SettingsPage {
         })
       }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 })
 .alignItems(HorizontalAlign.Start)
 
       Text(this.status).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(2).width('100%')
