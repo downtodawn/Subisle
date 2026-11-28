@@ -122,7 +122,7 @@ struct ReminderBatchPage {
               .onClick(() => this.toggleSelected(item.id))
           }, (item: SubscriptionItem) => `${item.id}`)
         }.width('100%')
-      }.layoutWeight(1)
+      }.layoutWeight(1).scrollBar(BarState.Off).align(Alignment.TopStart)
       if (this.panelOpen) {
         Column({ space: 12 }) {
           Text('批量提醒设置').fontSize(17).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).width('100%').textAlign(TextAlign.Start).maxLines(1)

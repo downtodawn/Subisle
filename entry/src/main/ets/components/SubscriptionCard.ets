@@ -129,7 +129,7 @@ export struct SubscriptionCard {
   }
   private dueLabel(): string {
     const days = Billing.daysUntil(this.item);
-    return days === 1 ? '明天扣款 · 最后 1 天' : Billing.dueText(days);
+    return days === 1 ? '最后 1 天' : Billing.dueText(days);
   }
   private remainingColor(): string {
     const days = Billing.daysUntil(this.item);
