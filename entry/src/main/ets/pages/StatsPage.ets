@@ -42,6 +42,12 @@ export struct StatsPage {
   private readonly ringOuter: number = 100;
   private readonly ringWidth: number = 48;
   private slices: Slice[] = [];
+  /** 聚合缓存：避免日历 42 个格子 × 多次调用时反复全表扫描 payments */
+  @Local aggDayMap: Map<number, number> = new Map<number, number>();
+  @Local aggCatMap: Map<string, number> = new Map<string, number>();
+  @Local aggTotal: number = 0;
+  @Local aggMonthlyAvg: number = 0;
+  @Local aggRank: string[] = [];
   /** 顶部安全区高度（vp），避免内容滚进状态栏 */
   @Local safeTop: number = 0;
   /** 日历双击检测（ArkTS 的 ClickEvent 没有 clickCount） */
@@ -52,6 +58,8 @@ export struct StatsPage {
     this.selectDefaultDay();
     this.loadPayments();
     this.updateSafeTop();
+    setTimeout(() => { this.refreshAggregates(); this.drawCategory(); }, 300);
+    setTimeout(() => { this.refreshAggregates(); this.drawCategory(); }, 1200);
   }
 
   private updateSafeTop(): void {
@@ -127,10 +135,18 @@ export struct StatsPage {
   }
 
   /** 数据重载（新增/编辑/删除订阅都会触发）→ 重新拉账单并重画圆环 */
+  /** 订阅数据异步加载完成后再算一次聚合（首次进统计页时 subs 可能还没到） */
+  @Monitor('store.loaded')
+  onStoreLoaded(): void {
+    this.refreshAggregates();
+    setTimeout(() => { this.drawCategory(); }, 40);
+  }
+
   @Monitor('store.reloadTick')
   onDataChanged(): void {
     this.loadPayments();
-    setTimeout(() => { this.drawCategory(); }, 60);
+    setTimeout(() => { this.refreshAggregates(); this.drawCategory(); }, 60);
+    setTimeout(() => { this.refreshAggregates(); this.drawCategory(); }, 400);
   }
 
   private loadPayments(): void {
@@ -138,6 +154,7 @@ export struct StatsPage {
     if (context === null) return;
     PaymentDao.getAll(context).then((items: PaymentItem[]) => {
       this.payments = items;
+      this.refreshAggregates();
       setTimeout(() => { this.drawCategory(); }, 30);
     }).catch((error: BusinessError) => {
       console.error('load payments failed:', JSON.stringify(error));
@@ -153,9 +170,11 @@ export struct StatsPage {
     if (this.viewMode === '年') { this.year += step; return; }
     const next = this.monthStart().plusMonthsWithAnchor(step, 1);
     this.year = next.year; this.month = next.month; this.selectDefaultDay();
+    this.refreshAggregates();
   }
   private changeViewMode(mode: string): void {
     this.viewMode = mode;
+    this.refreshAggregates();
     try { this.drawCategory(); }
     catch (error) { console.error('切换视图重绘失败:', JSON.stringify(error)); }
   }
@@ -196,9 +215,45 @@ export struct StatsPage {
   }
   private dailyAmount(day: number): number {
     if (day <= 0) return 0;
-    const date = new LocalDateLite(this.year, this.month, day);
+    return this.aggDayMap.get(day) ?? 0;
+  }
+
+  /** 一次性把「每日金额 / 分类金额 / 总额 / 排行」算好，供 UI 高频读取 */
+  private refreshAggregates(): void {
     const rates = statsRates();
-    return this.billsOn(date).reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
+    const ids = this.validSubIds();
+    const from: number = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
+    const to: number = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay();
+    const dayMap: Map<number, number> = new Map<number, number>();
+    const catMap: Map<string, number> = new Map<string, number>();
+    let total: number = 0;
+    for (const payment of this.payments) {
+      if (payment.undo !== null || payment.billingDay < from || payment.billingDay > to) continue;
+      if (!ids.has(payment.subscriptionId)) continue;
+      const value: number = rates.convert(payment.amount, payment.currency, 'CNY');
+      total += value;
+      const day: number = payment.billingDay;
+      dayMap.set(day, (dayMap.get(day) ?? 0) + value);
+      const sub = this.subForPayment(payment);
+      if (sub !== undefined) catMap.set(sub.category, (catMap.get(sub.category) ?? 0) + value);
+    }
+    // 年视图时「每日」按天存；月视图只保留当月号数，供日历读取
+    const byDayOfMonth: Map<number, number> = new Map<number, number>();
+    if (this.viewMode === '月') {
+      for (const entry of dayMap.entries()) {
+        const d: LocalDateLite = LocalDateLite.fromEpochDay(entry[0]);
+        byDayOfMonth.set(d.day, (byDayOfMonth.get(d.day) ?? 0) + entry[1]);
+      }
+    }
+    this.aggDayMap = byDayOfMonth;
+    this.aggCatMap = catMap;
+    this.aggTotal = total;
+    this.aggMonthlyAvg = this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
+      sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
+    const names: string[] = [];
+    catMap.forEach((_v: number, key: string) => { if (!names.includes(key)) names.push(key); });
+    names.sort((a: string, b: string) => (catMap.get(b) ?? 0) - (catMap.get(a) ?? 0));
+    this.aggRank = names.filter((name: string) => (catMap.get(name) ?? 0) > 0);
   }
   private paidTotal(): number {
     const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
@@ -214,12 +269,8 @@ export struct StatsPage {
     return this.payments.filter((p: PaymentItem) => p.undo === null && p.pending && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
       .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
-  private monthTotal(): number { return this.paidTotal() + this.dueTotal(); }
-  private monthlyAvg(): number {
-    const rates = statsRates();
-    return this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
-      sum + rates.convert(Billing.periodCost(sub, this.viewMode === '年' ? 'YEAR' : 'MONTH'), sub.currency, 'CNY'), 0);
-  }
+  private monthTotal(): number { return this.aggTotal; }
+  private monthlyAvg(): number { return this.aggMonthlyAvg; }
   private money(value: number): string { return formatAmount(value, 'CNY'); }
   /** 日历格子里用的紧凑金额：¥20、¥1.2k */
   private money0(value: number): string {
@@ -252,22 +303,11 @@ export struct StatsPage {
 
   // ───────── 分类占比 ─────────
   private categoryCost(category: string): number {
-    const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
-    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay();
-    const rates = statsRates();
-    return this.payments.filter((payment: PaymentItem) => {
-      const sub = this.subForPayment(payment);
-      return sub !== undefined && sub.category === category && payment.undo === null && payment.billingDay >= from && payment.billingDay <= to;
-    }).reduce((sum: number, payment: PaymentItem) => sum + rates.convert(payment.amount, payment.currency, 'CNY'), 0);
+    return this.aggCatMap.get(category) ?? 0;
   }
-  private categoryTotal(): number { return this.monthTotal(); }
+  private categoryTotal(): number { return this.aggTotal; }
   /** 有消费的分类，按金额从大到小 */
-  private rankList(): string[] {
-    const names: string[] = [];
-    this.activeSubs().forEach((sub: SubscriptionItem) => { if (!names.includes(sub.category)) names.push(sub.category); });
-    names.sort((a: string, b: string) => this.categoryCost(b) - this.categoryCost(a));
-    return names.filter((name: string) => this.categoryCost(name) > 0);
-  }
+  private rankList(): string[] { return this.aggRank; }
   private colorOf(name: string): string {
     const index = this.rankList().indexOf(name);
     return this.palette[(index < 0 ? 0 : index) % this.palette.length];

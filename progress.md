@@ -1557,3 +1557,14 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
   - 副作用：切页时页面状态（滚动位置）会重建，可接受
 - 中途踩坑：`if` 与 TabContent 闭合括号重复 → 多一个 `}` 导致解析错误；按行号精确删掉多余括号后编译通过
 - 真机确认：首页/统计/设置三页都能正常切换渲染 ✅
+
+## 2026-11-28 23:30 统计页卡顿优化（聚合缓存）
+根因：统计页每次渲染/重建都要**全表扫描 payments** 很多遍——日历 42 格 × 每格 3 次 `dailyAmount`（内部 `billsOn` + `validSubIds`），
+图例每行还要再 `categoryCost` 扫一遍，加起来每次 build 上百次扫描。
+
+修复：
+- 新增 `refreshAggregates()`：一次遍历算出「每天金额 / 每分类金额 / 总额 / 月均摊 / 分类排行」，存到 `@Local` 字段
+- 日历 `dailyAmount`、图例 `categoryCost`、`monthTotal`、`rankList`、`monthlyAvg` 全部改成读缓存（O(1)）
+- 触发时机：payments 加载完成、@Monitor(store.loaded)、@Monitor(store.reloadTick)、切月/切年视图
+- 踩坑：聚合字段一开始是普通 `private`，改了不触发渲染（本月账单显示 ¥0）→ 改成 `@Local` 才刷新
+真机验证：本月账单 ¥350.00、日历 24/26/28 号金额正确、分类占比图例正常 ✅
