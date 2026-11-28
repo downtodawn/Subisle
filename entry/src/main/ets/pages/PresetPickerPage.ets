@@ -263,11 +263,13 @@ struct PresetPickerPage {
             this.resultGrid(this.listOf('搜索结果'), '搜索结果')
           }
         } else {
+          // 每个分组 = 一个 ListItem（标题 + 网格一起），避免 ListItemGroup 头/体分离导致的跳段
           ForEach(this.categories, (section: string) => {
-            ListItemGroup({ header: this.groupHeader(section) }) {
-              ListItem() {
+            ListItem() {
+              Column() {
+                this.groupHeader(section)
                 this.groupGrid(section)
-              }
+              }.width('100%')
             }
           }, (section: string) => section)
         }
