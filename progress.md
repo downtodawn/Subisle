@@ -1524,3 +1524,10 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
    - `bg_page` 同步为 `#090B14`（三页顶部状态栏遮罩用它，黑条断层消除）
    - 卡片 `card_solid #161824`、`bg_card #14161F`、`bg_chip #1B1D2A`，描边 `glass_stroke #1AFFFFFF`
    真机截图：状态栏与正文同色无缝、整体暗夜蓝紫 ✅
+
+## 2026-11-28 22:30 卡顿继续攻：去实时模糊 + 只留当前页 + **改用 release 包**
+1. 底部胶囊去掉 `backgroundEffect`（实时模糊每帧重采样背景，是滚动卡顿大头），改半透明实心 `nav_glass_solid`
+   （深色 #E60E1120 / 浅色 #E6FFFFFF），保留描边+阴影，观感接近玻璃
+2. `Tabs.cachedMaxCount(1, CACHE_BOTH_SIDE)`：三个页面不再都常驻，减少合成与内存
+3. **新增 `build-dsh-release.bat`**：用 `-p buildMode=release` 出包（debug 包是解释执行，滚动明显更卡）
+   - 已用 release 包装机验证可正常启动运行（HAP 10.9MB）

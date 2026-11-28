@@ -123,6 +123,10 @@
     {
       "name": "edge_fade",
       "value": "#E9E3FF"
+    },
+    {
+      "name": "nav_glass_solid",
+      "value": "#E6FFFFFF"
     }
   ]
 }
