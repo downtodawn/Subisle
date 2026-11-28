@@ -1568,3 +1568,12 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 触发时机：payments 加载完成、@Monitor(store.loaded)、@Monitor(store.reloadTick)、切月/切年视图
 - 踩坑：聚合字段一开始是普通 `private`，改了不触发渲染（本月账单显示 ¥0）→ 改成 `@Local` 才刷新
 真机验证：本月账单 ¥350.00、日历 24/26/28 号金额正确、分类占比图例正常 ✅
+
+## 2026-11-28 23:40 统计页卡顿真正原因：日历配色每格 4 次全表扫描
+- `cellFg/cellBg/cellBorder` 每个格子内部都调 `dayPaid()` / `dayPending()`，而这两个函数每次都 `paidOn/billsOn`
+  （= 全表 filter + 重建订阅 id 集合）；42 格 × 4 次调用 ≈ **每次构建 300+ 次全表扫描** ← 之前所有优化都没碰到这里
+- 修复：`refreshAggregates()` 里再算「每天已扣金额 / 每天待扣金额」两个 Map（`aggPaidMap/aggPendingMap`），
+  `dayPaid/dayPending` 改 O(1) 读取
+- 顺带：按用户要求**删除统计页「月/年」切换里的「年」**（年视图无用），标题行只留月份切换
+- 圆环 Canvas 恢复显示（A/B 已证明它不是卡顿源）
+真机验证：日历 24/26/28 号红色金额、今天蓝框、圆环 ¥350/¥246/¥80 与图例比例正常 ✅

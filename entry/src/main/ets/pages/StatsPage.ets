@@ -12,7 +12,7 @@ import { formatAmount } from '../data/Currencies';
 import { GlassBackdrop } from '../components/GlassBackdrop';
 
 /** 临时 A/B 开关：false = 不渲染圆环 Canvas，用于定位滚动卡顿 */
-const RING_ENABLED: boolean = false;
+const RING_ENABLED: boolean = true;
 
 function statsRates(): RateTable {
   return RatesManager.getInstance().current;
@@ -47,6 +47,8 @@ export struct StatsPage {
   private slices: Slice[] = [];
   /** 聚合缓存：避免日历 42 个格子 × 多次调用时反复全表扫描 payments */
   @Local aggDayMap: Map<number, number> = new Map<number, number>();
+  @Local aggPaidMap: Map<number, number> = new Map<number, number>();
+  @Local aggPendingMap: Map<number, number> = new Map<number, number>();
   @Local aggCatMap: Map<string, number> = new Map<string, number>();
   @Local aggTotal: number = 0;
   @Local aggMonthlyAvg: number = 0;
@@ -90,16 +92,11 @@ export struct StatsPage {
   }
   private dayPaid(day: number): number {
     if (day <= 0) return 0;
-    const date = new LocalDateLite(this.year, this.month, day);
-    const rates = statsRates();
-    return this.paidOn(date).reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
+    return this.aggPaidMap.get(day) ?? 0;
   }
   private dayPending(day: number): number {
     if (day <= 0) return 0;
-    const date = new LocalDateLite(this.year, this.month, day);
-    const rates = statsRates();
-    return this.billsOn(date).filter((p: PaymentItem) => p.pending)
-      .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
+    return this.aggPendingMap.get(day) ?? 0;
   }
   private cellFg(day: number): ResourceColor {
     const dark = this.isDark();
@@ -242,13 +239,29 @@ export struct StatsPage {
     }
     // 年视图时「每日」按天存；月视图只保留当月号数，供日历读取
     const byDayOfMonth: Map<number, number> = new Map<number, number>();
+    const paidByDay: Map<number, number> = new Map<number, number>();
+    const pendingByDay: Map<number, number> = new Map<number, number>();
     if (this.viewMode === '月') {
       for (const entry of dayMap.entries()) {
         const d: LocalDateLite = LocalDateLite.fromEpochDay(entry[0]);
         byDayOfMonth.set(d.day, (byDayOfMonth.get(d.day) ?? 0) + entry[1]);
       }
     }
+    // 已扣 / 待扣 分开按「几号」聚合，日历配色 O(1) 读取
+    if (this.viewMode === '月') {
+      for (const payment of this.payments) {
+        if (payment.undo !== null) continue;
+        if (!ids.has(payment.subscriptionId)) continue;
+        const date: LocalDateLite = LocalDateLite.fromEpochDay(payment.billingDay);
+        if (date.year !== this.year || date.month !== this.month) continue;
+        const value: number = rates.convert(payment.amount, payment.currency, 'CNY');
+        const target: Map<number, number> = payment.pending ? pendingByDay : paidByDay;
+        target.set(date.day, (target.get(date.day) ?? 0) + value);
+      }
+    }
     this.aggDayMap = byDayOfMonth;
+    this.aggPaidMap = paidByDay;
+    this.aggPendingMap = pendingByDay;
     this.aggCatMap = catMap;
     this.aggTotal = total;
     this.aggMonthlyAvg = this.activeSubs().reduce((sum: number, sub: SubscriptionItem) =>
@@ -459,19 +472,8 @@ export struct StatsPage {
       .hitTestBehavior(HitTestMode.None)
       Scroll() {
       Column({ space: 12 }) {
-        // 顶部：分段胶囊（月/年）居左 + 月份切换
+        // 顶部：月份切换（年视图已移除）
         Row() {
-          Row({ space: 4 }) {
-            ForEach(['月', '年'], (mode: string) => {
-              Text(mode).fontSize(12).fontColor(this.viewMode === mode ? $r('app.color.text_on_accent') : $r('app.color.text_secondary'))
-                .backgroundColor(this.viewMode === mode ? $r('app.color.accent') : '#00000000')
-                .padding({ left: 14, right: 14, top: 7, bottom: 7 }).borderRadius(15)
-                .onClick(() => { this.changeViewMode(mode); });
-            }, (mode: string) => mode);
-          }.padding(3).borderRadius(18)
-            .backgroundColor($r('app.color.card_solid'))
-            
-            .border({ width: 0.8, color: $r('app.color.glass_stroke') })
           Blank()
         }.width('100%')
         Row() {
