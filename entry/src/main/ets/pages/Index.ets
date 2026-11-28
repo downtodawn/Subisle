@@ -322,7 +322,7 @@ struct Index {
       TabContent() {
         SettingsPage()
       }
-    }.barHeight(0).width('100%').height('100%').onChange((index: number) => { if (index !== this.store.navTab) this.store.navTab = index; })
+    }.barHeight(0).scrollable(false).width('100%').height('100%').onChange((index: number) => { if (index !== this.store.navTab) this.store.navTab = index; })
       // 底部毛玻璃胶囊：收窄为「悬浮岛」（240~256vp），内部仅系统 SymbolGlyph 图标 + 文字 + 跟手光晕
       Stack({ alignContent: Alignment.Start }) {
         // 跟手光晕（羽化半径约 60vp，松手 220ms 熄灭）

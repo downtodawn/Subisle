@@ -14,11 +14,11 @@
     },
     {
       "name": "bg_page",
-      "value": "#000000"
+      "value": "#090B14"
     },
     {
       "name": "bg_card",
-      "value": "#1C1C1E"
+      "value": "#14161F"
     },
     {
       "name": "accent",
@@ -42,7 +42,7 @@
     },
     {
       "name": "bg_chip",
-      "value": "#2C2C2E"
+      "value": "#1B1D2A"
     },
     {
       "name": "bg_card_glass",
@@ -50,11 +50,11 @@
     },
     {
       "name": "bg_grad_top",
-      "value": "#1B1430"
+      "value": "#090B14"
     },
     {
       "name": "bg_grad_bottom",
-      "value": "#0D0D0F"
+      "value": "#121024"
     },
     {
       "name": "glass_fill",
@@ -62,7 +62,7 @@
     },
     {
       "name": "glass_stroke",
-      "value": "#26FFFFFF"
+      "value": "#1AFFFFFF"
     },
     {
       "name": "glass_shadow",
@@ -78,7 +78,7 @@
     },
     {
       "name": "glow_2",
-      "value": "#2E0E7490"
+      "value": "#0D0E1D"
     },
     {
       "name": "glow_3",
@@ -90,7 +90,7 @@
     },
     {
       "name": "card_solid",
-      "value": "#16161A"
+      "value": "#161824"
     },
     {
       "name": "nav_glass_fill",
