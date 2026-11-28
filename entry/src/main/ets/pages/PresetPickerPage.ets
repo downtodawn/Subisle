@@ -211,19 +211,29 @@ struct PresetPickerPage {
     }
   }
 
-  /** 用 getItemRect 精确判定：真触底→出行；学习升到上中区→学习；否则用 firstIndex */
+  /**
+   * 用 getItemRect 精确判定当前高亮：
+   * 1) 「出行」底边贴着视口底（真触底）→ 高亮最后一项；
+   * 2) 否则取「标题已经越过视口 30% 线」里最靠下的那一个分组（firstIndex 附近扫描，最多 3 次调用）。
+   */
   private applyBottomAwareIndex(firstIndex: number): void {
     const last: number = this.categories.length - 1;
+    const line: number = this.listHeight * 0.30;
     let target: number = Math.max(0, Math.min(last, firstIndex));
     try {
-      const rectTravel = this.scroller.getItemRect(last);
-      const rectStudy = this.scroller.getItemRect(last - 1);
-      if (rectTravel.height > 0 && rectTravel.y + rectTravel.height <= this.listHeight + 8) {
-        target = last;                                  // 真正触底
-      } else if (rectStudy.height > 0 && rectStudy.y <= this.listHeight * 0.45) {
-        target = last - 1;                              // 学习升到上中区
+      const items = this.categories.length;
+      const travel = this.scroller.getItemRect(last);
+      if (travel.height > 0 && travel.y + travel.height <= this.listHeight + 8) {
+        target = last;
+      } else {
+        const from: number = Math.max(0, firstIndex - 1);
+        const to: number = Math.min(items - 1, firstIndex + 1);
+        for (let i = from; i <= to; i++) {
+          const rect = this.scroller.getItemRect(i);
+          if (rect.height > 0 && rect.y <= line) target = i;
+        }
       }
-    } catch (error) { /* 滚动器/布局未就绪 */ }
+    } catch (error) { /* 布局未就绪 */ }
     if (target !== this.activeIndex) this.syncActive(target);
   }
 
@@ -353,12 +363,8 @@ struct PresetPickerPage {
       })
       .onScrollIndex((first: number) => {
         this.lastFirstIndex = first;
-        if (this.isManualClick) return;
-        this.applyBottomAwareIndex(first);
-      })
-      .onDidScroll(() => {
-        if (this.isManualClick) return;
-        this.applyBottomAwareIndex(this.lastFirstIndex);
+        if (this.isManualClick) return;      // 点击锁定期间不回写
+        this.syncActive(first);              // 标题越过视口顶部的那个分组 = 当前高亮
       })
       .onTouch((event: TouchEvent) => {
         if (event.type === TouchType.Down) this.isManualClick = false;
