@@ -275,6 +275,7 @@ struct PresetPickerPage {
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
+      .cachedCount(2)
       .edgeEffect(EdgeEffect.Spring)
       .contentEndOffset(40)
       .onScrollIndex((first: number) => {
