@@ -1531,3 +1531,10 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 2. `Tabs.cachedMaxCount(1, CACHE_BOTH_SIDE)`：三个页面不再都常驻，减少合成与内存
 3. **新增 `build-dsh-release.bat`**：用 `-p buildMode=release` 出包（debug 包是解释执行，滚动明显更卡）
    - 已用 release 包装机验证可正常启动运行（HAP 10.9MB）
+
+## 2026-11-28 22:45 深色渐变调亮 + 一次失败的 Tabs 移除尝试
+- 用户反馈「渐变没了变成纯黑」→ 深色渐变调亮：`bg_grad_top #0A0C1A` → 中段 `#141033` → 底部 `#1B1233`，`bg_page` 同步 `#0A0C1A`
+  （之前 #090B14/#0D0E1D/#121024 三个色太接近，肉眼就是纯黑）
+- 尝试把 `Tabs` 换成条件渲染（Stack + if/else），改完 build 报解析错误（`if` 与后续兄弟节点结构冲突），
+  **已 `git checkout` 回滚 Index.ets**，保持可运行版本；该项留待以后专门处理
+- 当前安装包：release + 无实时模糊底栏 + 卡片无阴影/无 clip

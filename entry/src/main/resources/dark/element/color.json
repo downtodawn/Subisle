@@ -14,7 +14,7 @@
     },
     {
       "name": "bg_page",
-      "value": "#090B14"
+      "value": "#0A0C1A"
     },
     {
       "name": "bg_card",
@@ -50,11 +50,11 @@
     },
     {
       "name": "bg_grad_top",
-      "value": "#090B14"
+      "value": "#0A0C1A"
     },
     {
       "name": "bg_grad_bottom",
-      "value": "#121024"
+      "value": "#1B1233"
     },
     {
       "name": "glass_fill",
@@ -78,7 +78,7 @@
     },
     {
       "name": "glow_2",
-      "value": "#0D0E1D"
+      "value": "#141033"
     },
     {
       "name": "glow_3",
