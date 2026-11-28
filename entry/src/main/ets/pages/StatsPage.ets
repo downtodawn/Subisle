@@ -11,6 +11,9 @@ import { PaymentItem } from '../data/models/PaymentItem';
 import { formatAmount } from '../data/Currencies';
 import { GlassBackdrop } from '../components/GlassBackdrop';
 
+/** 临时 A/B 开关：false = 不渲染圆环 Canvas，用于定位滚动卡顿 */
+const RING_ENABLED: boolean = false;
+
 function statsRates(): RateTable {
   return RatesManager.getInstance().current;
 }
@@ -547,6 +550,8 @@ export struct StatsPage {
             Text(this.viewMode === '年' ? '★ 仅显示本年有消费的分类，无消费则不展示（按年成本）' : '★ 仅显示本月有消费的分类，无消费则不展示（按本月账单统计，含待扣款）')
               .fontSize(10).fontColor($r('app.color.text_secondary')).maxLines(2);
           }.width('100%').alignItems(HorizontalAlign.Start)
+          // 临时 A/B：RING_ENABLED=false 时不渲染 Canvas，看滚动是否变顺
+          if (RING_ENABLED) {
           Canvas(this.categoryCanvas)
             .width('100%').height((this.ringOuter + 18) * 2)
             .onAreaChange((_o: Area, nw: Area) => {
@@ -555,6 +560,7 @@ export struct StatsPage {
             })
             .onReady(() => this.drawCategory())
             .onClick((event: ClickEvent) => { this.handleRingTap(event.x, event.y); })
+          }
           Row({ space: 12 }) {
             Column({ space: 10 }) {
               ForEach(this.legendLeft(), (name: string) => { this.legendItem(name); }, (name: string) => `l_${name}`)
