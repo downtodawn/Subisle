@@ -1614,3 +1614,14 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 3. **点击定位反馈**：点击某分类后，该分组标题文字变主题色 + 淡蓝底，600ms 后自动恢复
 4. 网格改「固定 4 列 Row + 定高 96」，避免 Flex wrap 高度测量不准导致滚不到底
 真机验证：滑到底「出行」两排完整（铁路/滴滴/携程/高德 + 飞猪/去哪儿/同程/哈啰）、无白板；点「学习」标签高亮并定位到学习分组 ✅
+
+## 2026-11-29 00:15 添加订阅页：改用 List + getItemRect 精确判定高亮（按用户方案）
+1. 内容改回 `List`（每组一个 `ListItem`），删除 `onReachEnd` 高亮逻辑（不再提前抢到「出行」）
+2. `List.onAreaChange` 记录 `listHeight`（视口高度），`contentEndOffset(40)` 保持
+3. `onScrollIndex` 只记录 `lastFirstIndex`；`onDidScroll` 里调用 `applyBottomAwareIndex()`：
+   - `getItemRect(8)`（出行）底边 `<= listHeight + 8` → 高亮 8（真触底）
+   - 否则 `getItemRect(7)`（学习）`y <= listHeight * 0.45` → 高亮 7（学习升到上中区）
+   - 否则用 firstIndex
+   - 且仅当 `target !== activeIndex` 才赋值（避免多余重绘）
+4. 点击标签：`isManualClick = true` + `scrollToIndex(index, true, START)`，只有 `List.onTouch(Down)` 才解锁；点击 600ms 内该分组标题变主题色+淡蓝底
+真机验证：滑到底「出行」两排完整、高亮出行；点「学习」→ 高亮学习并滚到学习标题，无回跳 ✅

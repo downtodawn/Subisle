@@ -64,6 +64,8 @@ struct PresetPickerPage {
   private chipX: Map<number, number> = new Map<number, number>();
   private sectionY: Map<number, number> = new Map<number, number>();
   private contentH: number = 0;
+  private listHeight: number = 0;
+  private lastFirstIndex: number = 0;
   private viewportH: number = 0;
   /** 点击分类后的标题高亮（600ms） */
   @Local flashSection: string = '';
@@ -89,9 +91,8 @@ struct PresetPickerPage {
     this.activeIndex = index;
     this.keyword = '';
     this.isManualClick = true;
-    const y: number | undefined = this.sectionY.get(index);
     try {
-      this.scroller.scrollTo({ xOffset: 0, yOffset: y === undefined ? 0 : Math.max(0, y - 4), animation: true });
+      this.scroller.scrollToIndex(index, true, ScrollAlign.START);
     } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
     // 只有用户再次按下列表才解锁（见 Scroll.onTouch），点击后标签稳稳停住
     this.flashSection = this.categories[index] ?? '';
@@ -210,6 +211,22 @@ struct PresetPickerPage {
     }
   }
 
+  /** 用 getItemRect 精确判定：真触底→出行；学习升到上中区→学习；否则用 firstIndex */
+  private applyBottomAwareIndex(firstIndex: number): void {
+    const last: number = this.categories.length - 1;
+    let target: number = Math.max(0, Math.min(last, firstIndex));
+    try {
+      const rectTravel = this.scroller.getItemRect(last);
+      const rectStudy = this.scroller.getItemRect(last - 1);
+      if (rectTravel.height > 0 && rectTravel.y + rectTravel.height <= this.listHeight + 8) {
+        target = last;                                  // 真正触底
+      } else if (rectStudy.height > 0 && rectStudy.y <= this.listHeight * 0.45) {
+        target = last - 1;                              // 学习升到上中区
+      }
+    } catch (error) { /* 滚动器/布局未就绪 */ }
+    if (target !== this.activeIndex) this.syncActive(target);
+  }
+
   /** Scroll 没有 onScrollIndex：200ms 轮询偏移量，算当前分组并让标签跟随 */
   private startPolling(): void {
     this.stopPolling();
@@ -239,11 +256,6 @@ struct PresetPickerPage {
 
   aboutToAppear(): void {
     this.initSafeTop();
-    this.startPolling();
-  }
-
-  aboutToDisappear(): void {
-    this.stopPolling();
   }
 
   private pollTimer: number = -1;
@@ -313,40 +325,40 @@ struct PresetPickerPage {
         .margin({ bottom: 10 })
       }
 
-      // 内容：Scroll + Column（不虚拟化，彻底避免 List 跳段）
-      Scroll(this.scroller) {
-        Column() {
-          if (this.keyword.trim().length > 0) {
+      // 内容：List（每组一个 ListItem），滚动高亮用 getItemRect 精确判定
+      List({ scroller: this.scroller, space: 0 }) {
+        if (this.keyword.trim().length > 0) {
+          ListItem() {
             this.resultGrid(this.listOf('搜索结果'), '搜索结果')
-          } else {
-            ForEach(this.categories, (section: string, index: number) => {
+          }
+        } else {
+          ForEach(this.categories, (section: string) => {
+            ListItem() {
               Column() {
                 this.groupHeader(section)
                 this.groupGrid(section)
-              }
-              .width('100%')
-              .onAreaChange((oldArea: Area, newArea: Area) => {
-                const y: number = Number(newArea.position.y);
-                if (!Number.isNaN(y)) this.sectionY.set(index, y);
-              })
-            }, (section: string) => section)
-          }
+              }.width('100%')
+            }
+          }, (section: string) => section)
         }
-        .width('100%').padding({ bottom: 40 })
-        .onAreaChange((_o: Area, na: Area) => {
-          const h: number = Number(na.height);
-          if (!Number.isNaN(h)) this.contentH = h;
-        })
       }
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
-      .align(Alignment.TopStart)
+      .cachedCount(2)
       .edgeEffect(EdgeEffect.None)
-      .scrollable(ScrollDirection.Vertical)
       .onAreaChange((_o: Area, na: Area) => {
         const h: number = Number(na.height);
-        if (!Number.isNaN(h)) this.viewportH = h;
+        if (!Number.isNaN(h)) this.listHeight = h;
+      })
+      .onScrollIndex((first: number) => {
+        this.lastFirstIndex = first;
+        if (this.isManualClick) return;
+        this.applyBottomAwareIndex(first);
+      })
+      .onDidScroll(() => {
+        if (this.isManualClick) return;
+        this.applyBottomAwareIndex(this.lastFirstIndex);
       })
       .onTouch((event: TouchEvent) => {
         if (event.type === TouchType.Down) this.isManualClick = false;
