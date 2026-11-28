@@ -1598,3 +1598,9 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 修复：每个分组改成**单个 `ListItem`**（内部 `Column { groupHeader; groupGrid }`），头体一体测量，顺序不再错乱
 - 索引对齐不变：9 个 ListItem ↔ 顶部 9 个标签，`scrollToIndex` 与 `onScrollIndex` 继续有效
 真机验证：慢速一路滑到底「游戏 → 学习 → 出行」，学习 8 个图标完整显示，无跳段 ✅
+
+## 2026-11-29 00:00 添加订阅页：彻底弃用 List，改回 Scroll+Column（不虚拟化）
+- 用户录屏显示慢滑仍会跳过「学习」→ List 的虚拟化在这台机器上就是不可靠（ListItemGroup/单 ListItem 都试过）
+- 最终方案：内容区改回 **Scroll + Column**，9 个分组全部一次性渲染（不虚拟化），从根上不可能跳段
+- 标签跟随改成 200ms 轮询 `scroller.currentOffset()` + 各组 `onAreaChange` 记录的 y，点击标签按 y 精确滚动（500ms 内不回写，避免回跳）
+- 真机验证：连续下滑 游戏 → 学习(8) → 出行(8) 全部完整显示 ✅

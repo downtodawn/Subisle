@@ -62,6 +62,7 @@ struct PresetPickerPage {
 
   /** 每个分类胶囊的横向 x（用于让顶部标签栏自动滑动到当前分类） */
   private chipX: Map<number, number> = new Map<number, number>();
+  private sectionY: Map<number, number> = new Map<number, number>();
 
   /** 各分区在内容容器里的真实 y 坐标（onAreaChange 实测，用于精确跳转） */
 
@@ -84,9 +85,11 @@ struct PresetPickerPage {
     this.activeIndex = index;
     this.keyword = '';
     this.isManualClick = true;
+    const y: number | undefined = this.sectionY.get(index);
     try {
-      this.scroller.scrollToIndex(index, true, ScrollAlign.START);
+      this.scroller.scrollTo({ xOffset: 0, yOffset: y === undefined ? 0 : Math.max(0, y - 4), animation: true });
     } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
+    setTimeout(() => { this.isManualClick = false; }, 500);
     this.centerChip(index);
   }
 
@@ -187,9 +190,37 @@ struct PresetPickerPage {
     }
   }
 
+  /** Scroll 没有 onScrollIndex：200ms 轮询偏移量，算当前分组并让标签跟随 */
+  private startPolling(): void {
+    this.stopPolling();
+    this.pollTimer = setInterval(() => {
+      if (this.isManualClick) return;
+      try {
+        const offset: number = this.scroller.currentOffset().yOffset;
+        let current: number = 0;
+        this.categories.forEach((section: string, index: number) => {
+          const y: number | undefined = this.sectionY.get(index);
+          if (y !== undefined && offset + 80 >= y) current = index;
+        });
+        this.syncActive(current);
+      } catch (error) { /* 滚动器未就绪 */ }
+    }, 200);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer !== -1) { clearInterval(this.pollTimer); this.pollTimer = -1; }
+  }
+
   aboutToAppear(): void {
     this.initSafeTop();
+    this.startPolling();
   }
+
+  aboutToDisappear(): void {
+    this.stopPolling();
+  }
+
+  private pollTimer: number = -1;
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
@@ -256,47 +287,41 @@ struct PresetPickerPage {
         .margin({ bottom: 10 })
       }
 
-      // 内容：List + 9 个 ListItemGroup（索引 0~8 与顶部 9 个标签严格一一对应）
-      List({ scroller: this.scroller, space: 0 }) {
-        if (this.keyword.trim().length > 0) {
-          ListItem() {
+      // 内容：Scroll + Column（不虚拟化，彻底避免 List 跳段）
+      Scroll(this.scroller) {
+        Column() {
+          if (this.keyword.trim().length > 0) {
             this.resultGrid(this.listOf('搜索结果'), '搜索结果')
-          }
-        } else {
-          // 每个分组 = 一个 ListItem（标题 + 网格一起），避免 ListItemGroup 头/体分离导致的跳段
-          ForEach(this.categories, (section: string) => {
-            ListItem() {
+          } else {
+            ForEach(this.categories, (section: string, index: number) => {
               Column() {
                 this.groupHeader(section)
                 this.groupGrid(section)
-              }.width('100%')
-            }
-          }, (section: string) => section)
+              }
+              .width('100%')
+              .onAreaChange((oldArea: Area, newArea: Area) => {
+                const y: number = Number(newArea.position.y);
+                if (!Number.isNaN(y)) this.sectionY.set(index, y);
+              })
+            }, (section: string) => section)
+          }
         }
+        .width('100%').padding({ bottom: 40 })
       }
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
-      .cachedCount(2)
-      .edgeEffect(EdgeEffect.Spring)
-      .contentEndOffset(40)
-      .onScrollIndex((first: number) => {
-        if (this.isManualClick) return;   // 用户点击选中后，不再被滚动回调改写
-        this.syncActive(first);
-      })
-      .onReachEnd(() => {
-        if (this.isManualClick) return;   // 手动点击停在「学习/出行」时不覆盖
-        this.syncActive(this.categories.length - 1);
-      })
+      .align(Alignment.TopStart)
+      .edgeEffect(EdgeEffect.None)
+      .scrollable(ScrollDirection.Vertical)
       .onTouch((event: TouchEvent) => {
-        // 只要用户手指按下列表，就解除“点击锁定”，恢复滚动跟随
         if (event.type === TouchType.Down) this.isManualClick = false;
       })
-      }
       .width('100%').height('100%')
     }
     .width('100%').height('100%')
-    
+    }
+    .width('100%').height('100%')
   }
 }
 
