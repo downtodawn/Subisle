@@ -5,6 +5,7 @@ import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
+import { SubIcon } from '../components/SubIcon';
 
 @Entry
 @ComponentV2
@@ -68,7 +69,7 @@ struct ReminderBatchPage {
         try {
           if (item.syncToCalendar) {
             if (item.calendarEventId.length === 0) item.calendarEventId = await CalendarSyncService.addBillEvent(this.context(), item);
-            else await CalendarSyncService.updateBillEvent(this.context(), item);
+            else item.calendarEventId = await CalendarSyncService.updateBillEvent(this.context(), item);
           } else if (item.calendarEventId.length > 0) {
             await CalendarSyncService.removeBillEvent(this.context(), item.calendarEventId);
             item.calendarEventId = '';
@@ -105,8 +106,10 @@ struct ReminderBatchPage {
           ForEach(this.items, (item: SubscriptionItem) => {
             Row({ space: 10 }) {
               Text(this.isSelected(item.id) ? '☑' : '☐').fontSize(22).fontColor($r('app.color.accent')).width(28)
-              Text(item.iconValue.length > 0 ? item.iconValue : item.name.substring(0, 1)).fontSize(16).fontColor($r('app.color.text_primary'))
-                .width(38).height(38).textAlign(TextAlign.Center).backgroundColor($r('app.color.bg_page')).borderRadius(19)
+              // 复用首页同款图标解析（PRESET 用本地图片，TEXT 才画首字），避免把 icon key 直接当文字打印
+              Stack() {
+                SubIcon({ name: item.name, value: item.iconValue, iconType: item.iconType, color: `#${(item.color >>> 0).toString(16).slice(-6)}` })
+              }.width(38).height(38).borderRadius(19).clip(true)
               Column({ space: 3 }) {
                 Text(item.name).fontSize(15).fontColor($r('app.color.text_primary')).maxLines(1)
                 Text(item.remindEnabled ? `提醒已开启 · 提前 ${item.remindDaysBefore} 天` : '提醒已关闭')
@@ -144,7 +147,7 @@ struct ReminderBatchPage {
           .border({ width: 0.8, color: $r('app.color.glass_stroke') })
           .shadow({ radius: 20, color: $r('app.color.glass_shadow'), offsetY: 6 })
       }
-    }.width('100%').height('100%').padding({ top: 8, bottom: 24, left: 18, right: 18 })
+    }.width('100%').height('100%').padding({ top: this.safeTop + 8, bottom: 24, left: 18, right: 18 })
       .backgroundColor($r('app.color.bg_page'))
   }
 }

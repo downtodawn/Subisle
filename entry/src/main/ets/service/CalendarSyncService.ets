@@ -83,41 +83,60 @@ export class CalendarSyncService {
   /** 新建账单事件并返回系统事件 ID。 */
   static async addBillEvent(context: common.UIAbilityContext, sub: SubscriptionItem): Promise<string> {
     if (!await CalendarSyncService.ensureReady(context) || CalendarSyncService.handle === null) return '';
-    const event = CalendarSyncService.makeEvent(sub);
-    const id = await CalendarSyncService.handle.addEvent(event);
-    return `${id}`;
+    const ids: string[] = [];
+    for (const event of CalendarSyncService.makeCountdownEvents(sub)) {
+      try {
+        const id = await CalendarSyncService.handle.addEvent(event);
+        ids.push(`${id}`);
+      } catch (error) { console.error('写入倒计时日程失败:', JSON.stringify(error)); }
+    }
+    return ids.join(',');
   }
 
   /** 更新已同步的账单事件。 */
-  static async updateBillEvent(context: common.UIAbilityContext, sub: SubscriptionItem): Promise<void> {
-    if (sub.calendarEventId.length === 0) return;
-    if (!await CalendarSyncService.ensureReady(context) || CalendarSyncService.handle === null) return;
-    const event = CalendarSyncService.makeEvent(sub);
-    event.id = Number(sub.calendarEventId);
-    await CalendarSyncService.handle.updateEvent(event);
+  static async updateBillEvent(context: common.UIAbilityContext, sub: SubscriptionItem): Promise<string> {
+    await CalendarSyncService.removeBillEvent(context, sub.calendarEventId);
+    return await CalendarSyncService.addBillEvent(context, sub);
   }
 
   /** 删除已同步的账单事件。 */
   static async removeBillEvent(context: common.UIAbilityContext, eventId: string): Promise<void> {
     if (eventId.length === 0) return;
     if (!await CalendarSyncService.ensureReady(context) || CalendarSyncService.handle === null) return;
-    await CalendarSyncService.handle.deleteEvent(Number(eventId));
+    // 多天倒计时日程会存成 "id1,id2,id3"，逐个删掉
+    for (const part of eventId.split(',')) {
+      const id = Number(part);
+      if (!Number.isFinite(id) || id <= 0) continue;
+      try { await CalendarSyncService.handle.deleteEvent(id); }
+      catch (error) { console.error('删除日历日程失败:', JSON.stringify(error)); }
+    }
   }
 
-  private static makeEvent(sub: SubscriptionItem): calendarManager.Event {
+  /** 扣款前 min(N,5) 天 到 前 1 天，每天一条倒计时日程（不写扣款当天；早于今天的跳过） */
+  private static makeCountdownEvents(sub: SubscriptionItem): calendarManager.Event[] {
+    const ahead = Math.min(5, Math.max(0, sub.remindDaysBefore));
+    if (ahead <= 0) return [];
     const due = LocalDateLite.fromEpochDay(sub.nextBillingDay);
-    // 全天日程：从扣款日 00:00 到当天 23:59:59，系统日历里显示为「全天」
-    const start = new Date(due.year, due.month - 1, due.day, 0, 0, 0, 0).getTime();
-    const event: calendarManager.Event = {
-      type: calendarManager.EventType.NORMAL,
-      title: `${sub.name} 账单日`,
-      startTime: start,
-      endTime: start + 24 * 60 * 60 * 1000 - 1000,
-      isAllDay: true,
-      // P0-7：用户填的「备注」要同步进日历日程的描述，点开事件就能看到
-      description: (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
-    };
-    if (sub.remindEnabled) event.reminderTime = [Math.max(0, sub.remindDaysBefore) * 24 * 60];
-    return event;
+    const todayEpoch = LocalDateLite.today().toEpochDay();
+    const money = `¥${sub.currency === 'CNY' ? sub.amount.toFixed(2) : `${sub.amount} ${sub.currency}`}`;
+    const out: calendarManager.Event[] = [];
+    for (let offset = ahead; offset >= 1; offset--) {
+      const day = due.plusDays(-offset);
+      if (day.toEpochDay() < todayEpoch) continue;   // 已过去的日期不写
+      const start = new Date(day.year, day.month - 1, day.day, 0, 0, 0, 0).getTime();
+      const title = offset === 1
+        ? `${sub.name} 最后一天·明天扣款 (${due.month}月${due.day}日 ${money})`
+        : `${sub.name} 距扣款还有 ${offset} 天 (${due.month}月${due.day}日 ${money})`;
+      const event: calendarManager.Event = {
+        type: calendarManager.EventType.NORMAL,
+        title: title,
+        startTime: start,
+        endTime: start + 24 * 60 * 60 * 1000 - 1000,
+        isAllDay: true,
+        description: (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
+      };
+      out.push(event);
+    }
+    return out;
   }
 }

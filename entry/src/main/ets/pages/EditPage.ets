@@ -345,7 +345,7 @@ struct EditPage {
           if (this.item.calendarEventId.length === 0) {
             this.item.calendarEventId = await CalendarSyncService.addBillEvent(this.context(), this.item);
           } else {
-            await CalendarSyncService.updateBillEvent(this.context(), this.item);
+            this.item.calendarEventId = await CalendarSyncService.updateBillEvent(this.context(), this.item);
           }
         } else if (this.item.calendarEventId.length > 0) {
           await CalendarSyncService.removeBillEvent(this.context(), this.item.calendarEventId);

@@ -70,7 +70,8 @@ export struct SubscriptionCard {
           }.width('100%');
           Row({ space: 4 }) {
             Text(`下次扣款 ${LocalDateLite.fromEpochDay(this.item.nextBillingDay).toIsoString()} ·`).fontSize(12).fontColor($r('app.color.text_secondary')).maxLines(1);
-            Text(Billing.dueText(Billing.daysUntil(this.item))).fontSize(12).fontColor(this.remainingColor()).maxLines(1);
+            Text(this.dueLabel()).fontSize(12).fontWeight(this.isLastDay() ? FontWeight.Medium : FontWeight.Normal)
+              .fontColor(this.remainingColor()).maxLines(1);
           }
           if (this.installmentText().length > 0) {
             Text(this.installmentText()).fontSize(11).fontColor($r('app.color.accent')).maxLines(1)
@@ -112,7 +113,7 @@ export struct SubscriptionCard {
                 fontColor: '#DC2626',
                 action: () => {
                   this.showActions = false;
-                  promptAction.showToast({ message: '虽然你删除了这份订单，但我会记在心里的（已移至最近删除）' });
+                  promptAction.showToast({ message: '虽然你删除了这份订单，但我会记在心里的' });
                   this.onDelete(this.item.id);
                 }
               }
@@ -122,8 +123,17 @@ export struct SubscriptionCard {
       }
     }
   }
+  /** 最后 1 天强提醒：文案改成「明天扣款 · 最后 1 天」 */
+  private isLastDay(): boolean {
+    return Billing.daysUntil(this.item) === 1;
+  }
+  private dueLabel(): string {
+    const days = Billing.daysUntil(this.item);
+    return days === 1 ? '明天扣款 · 最后 1 天' : Billing.dueText(days);
+  }
   private remainingColor(): string {
     const days = Billing.daysUntil(this.item);
+    if (days === 1) return this.isDark() ? '#F87171' : '#DC2626';
     if (days > 7) return '#10B981';
     if (days >= 3) return '#F59E0B';
     return '#EF4444';

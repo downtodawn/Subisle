@@ -1,6 +1,6 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
-import { display } from '@kit.ArkUI';
+import { display, window } from '@kit.ArkUI';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
@@ -34,6 +34,7 @@ struct Index {
   @Local navIndicatorX: number = 0;
   @Local navDragging: boolean = false;
   /** 屏幕宽（vp）与胶囊宽度（固定 3 等分、水平居中） */
+  @Local safeTop: number = 0;
   @Local screenW: number = 360;
   @Local capsuleW: number = 0;
   /** 跟手光晕：位置 x 与是否点亮 */
@@ -47,6 +48,12 @@ struct Index {
   private tabsController: TabsController = new TabsController();
 
   aboutToAppear(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext() as common.Context).then((win: window.Window) => {
+        const area = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+        this.safeTop = px2vp(area.topRect.height);
+      }).catch((error: Error) => { console.error('读取状态栏高度失败:', JSON.stringify(error)); });
+    } catch (error) { /* 忽略 */ }
     try {
       const d = display.getDefaultDisplaySync();
       this.screenW = d.width / d.densityPixels;

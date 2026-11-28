@@ -75,22 +75,11 @@ export struct SummaryHeader {
           Text('周期支出').fontSize(13).fontColor('#FFFFFF').opacity(0.8).maxLines(1);
           Text(formatAmount(this.total(), this.currency)).fontSize(30).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').maxLines(1);
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Stack() {
-          if (this.currencyPressed) {
-            Row().width('100%').height('100%').borderRadius(16)
-              .radialGradient({ center: ['50%', '50%'], radius: 60, colors: [['#663B82F6', 0], ['#003B82F6', 1]] })
-          }
-          Text(`${currencyName(this.currency)} (${this.currency}) ▾`).fontSize(11).fontColor('#FFFFFF')
-            .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-        }
-        .borderRadius(16).backgroundColor('#33FFFFFF')
-        .onTouch((event: TouchEvent) => {
-          if (event.type === TouchType.Down) { this.currencyPressed = true; }
-          else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-            animateTo({ duration: 180, curve: Curve.EaseOut }, () => { this.currencyPressed = false; });
-          }
-        })
-        .onClick(() => { this.currencyOpen = true; });
+        // 固定尺寸胶囊：不要 100% 子组件 / onTouch，否则按下会被撑满整张卡且吞掉点击
+        Text(`${currencyName(this.currency)} (${this.currency}) ▾`).fontSize(11).fontColor('#FFFFFF')
+          .height(30).padding({ left: 14, right: 14 }).textAlign(TextAlign.Center)
+          .borderRadius(15).backgroundColor('#33FFFFFF')
+          .onClick(() => { this.currencyOpen = true; });
       }.width('100%').alignItems(VerticalAlign.Top)
       Row({ space: 5 }) {
         ForEach(['WEEK', 'MONTH', 'YEAR'], (key: string) => {

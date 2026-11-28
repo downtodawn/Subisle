@@ -154,7 +154,11 @@ export struct StatsPage {
     const next = this.monthStart().plusMonthsWithAnchor(step, 1);
     this.year = next.year; this.month = next.month; this.selectDefaultDay();
   }
-  private changeViewMode(mode: string): void { this.viewMode = mode; }
+  private changeViewMode(mode: string): void {
+    this.viewMode = mode;
+    try { this.drawCategory(); }
+    catch (error) { console.error('切换视图重绘失败:', JSON.stringify(error)); }
+  }
   private yearStart(): LocalDateLite { return new LocalDateLite(this.year, 1, 1); }
   private yearEnd(): LocalDateLite { return new LocalDateLite(this.year, 12, 31); }
   private selectDefaultDay(): void {
@@ -278,7 +282,7 @@ export struct StatsPage {
   }
 
   private drawCategory(): void {
-    const list = this.rankList();
+    const list = this.rankList() ?? [];
     const total = this.categoryTotal();
     const w = this.catCanvasWidth > 60 ? this.catCanvasWidth : 360;
     const cy = this.ringOuter + 18;
@@ -359,6 +363,8 @@ export struct StatsPage {
 
   /** 点圆环：命中扇区则显示该分类，再点一次恢复总额 */
   private handleRingTap(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (this.slices.length === 0) return;
     const w = this.catCanvasWidth > 60 ? this.catCanvasWidth : 360;
     const cy = this.ringOuter + 18;
     const dx = x - w / 2; const dy = y - cy;
@@ -371,7 +377,8 @@ export struct StatsPage {
       if (angle >= s.from && angle < s.to) hit = s.name;
     });
     this.pickedCategory = hit === this.pickedCategory ? '' : hit;
-    this.drawCategory();
+    try { this.drawCategory(); }
+    catch (error) { console.error('重绘分类圆环失败:', JSON.stringify(error)); }
   }
 
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
@@ -435,7 +442,7 @@ export struct StatsPage {
         Column({ space: 7 }) {
           Text(this.viewMode === '年' ? '本年账单' : '本月账单').fontSize(13).fontColor($r('app.color.text_secondary')).maxLines(1);
           Text(this.money(this.monthTotal())).fontSize(28).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).maxLines(1);
-          Text(`已扣款 ${this.money(this.paidTotal())} · 待扣款 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '年均' : '月均'}摊薄 ${this.money(this.monthlyAvg())}`)
+          Text(`已扣款 ${this.money(this.paidTotal())} · 待扣款 ${this.money(this.dueTotal())} · ${this.viewMode === '年' ? '全年预计' : '月均摊薄'} ${this.money(this.monthlyAvg())}`)
             .fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1);
         }.width('100%').padding(15).borderRadius(16).backgroundColor($r('app.color.card_solid'))
 .clip(true)

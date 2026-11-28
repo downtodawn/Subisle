@@ -1476,3 +1476,21 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 用户反馈：非人民币订阅卡片上那行「≈ ¥216.00」是多余的补充兑换，删掉
 - `SubscriptionCard` 移除 `convertedText()` 渲染（方法保留未用）；卡片右上只保留原币金额 + 周期
 - 真机验证：腾讯视频现在只显示 `US$30.00 / 每月`，折算行没了 ✅
+
+## 2026-11-28 21:40 封版修 7 项（编译通过，**未装机**：手机 hdc 断开）
+1. 提醒批量管理：`padding.top = safeTop + 8`；图标改用 `SubIcon`（PRESET 走本地图片 + syncLoad，不再打印 icon key）
+2. 首页货币按钮：删掉 `currencyPressed` 光晕/onTouch/100% 子组件，固定 `height(30)` 胶囊 + 纯 `onClick`
+3. 状态栏遮罩：首页新增固定遮罩 Row（高=safeTop、bg_page、zIndex 30、hitTestBehavior None + `window.getWindowAvoidArea` 读高度）；
+   统计/设置沿用已有遮罩
+4. 跟手感：核查首页/统计/设置均为单层 Scroll（无 Scroll 套 List），卡片无可滚动子组件；`edgeEffect(Spring)` 已在用；没有 onScroll 高频写状态
+5. 三层提醒：
+   - 通知：`NotificationService.schedule` 改注册两个后台代理提醒（提前 N 天 + 最后 1 天，N=1 只登记一次），
+     id 用确定性段位 `AHEAD_BASE(610000)+id` / `LAST_BASE(710000)+id`，取消/删除/改日期时按同一规则取消（等价于持久化映射）
+   - 日历：`CalendarSyncService` 改为「扣款前 min(N,5) 天 → 前 1 天」每天一条倒计时日程
+     （标题按 ≥2 天 / =1 天两种格式），eventId 存成逗号串，编辑/关闭/删除时逐个删除；早于今天跳过、不写扣款当天
+   - 卡片：`daysUntil === 1` 时文案改「明天扣款 · 最后 1 天」并标红（浅 #DC2626 / 深 #F87171）
+6. 崩溃排查：`hdc shell ls /data/log/faultlog/faultlogger/` 无返回（shell 无读权限），拿不到 jscrash；
+   改为防御性加固：`changeViewMode` try/catch、`handleRingTap` 空数组/NaN 保护、`drawCategory` 空列表兜底
+7. 文案：删除 Toast 去掉「（已移至最近删除）」；统计页年视图「年均摊薄」→「全年预计」
+   - 日期选择弹窗 40% 蒙层：用的是系统 DatePickerDialog，自带遮罩，未单独加自定义蒙层（如需可换成自绘弹窗）
+待办：手机重新连上后装机验证
