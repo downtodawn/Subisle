@@ -399,13 +399,21 @@ export struct StatsPage {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      GlassBackdrop().expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-      // 状态栏遮罩：固定盖住状态栏高度，滚动内容永远不会露进状态栏
-      Row()
-        .width('100%').height(this.safeTop)
-        .backgroundColor($r('app.color.bg_page'))
-        .zIndex(20)
-        .hitTestBehavior(HitTestMode.None)
+      GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop }).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      // 状态栏遮罩（同底色+光晕，无断层）
+      Stack({ alignContent: Alignment.Top }) {
+        Column().width('100%').height(this.safeTop)
+          .backgroundColor(this.store.simpleMode ? '#000000' : $r('app.color.bg_grad_top'))
+        if (!this.store.simpleMode) {
+          Column().width('100%').height(this.safeTop)
+            .radialGradient({ center: ['50%', '0%'], radius: 620,
+              colors: [[$r('app.color.glow_top'), 0], ['#0A0B16', 0.45], ['#00070A16', 1]] })
+        }
+      }
+      .width('100%').height(this.safeTop)
+      .position({ x: 0, y: 0 })
+      .zIndex(30)
+      .hitTestBehavior(HitTestMode.None)
       Scroll() {
       Column({ space: 12 }) {
         // 顶部：分段胶囊（月/年）居左 + 月份切换
@@ -523,7 +531,7 @@ export struct StatsPage {
 .alignItems(HorizontalAlign.Start)
       }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 12, bottom: 170, left: 18, right: 18 })
     }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart).margin({ top: this.safeTop })
-      .scrollable(ScrollDirection.Vertical).edgeEffect(EdgeEffect.None)
+      .scrollable(ScrollDirection.Vertical).edgeEffect(EdgeEffect.None).friction(0.6)
     }
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])

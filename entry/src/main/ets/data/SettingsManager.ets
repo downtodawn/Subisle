@@ -16,6 +16,8 @@ export class AppSettings {
   theme: ThemeMode = 'SYSTEM';
   customCategories: string[] = [];
   customPayMethods: string[] = [];
+  /** 极简模式：纯黑底、无光晕（用来对比滚动性能） */
+  simpleMode: boolean = false;
 }
 
 /** Preferences 设置持久化；每次写操作完成后都等待 flush。 */
@@ -44,11 +46,16 @@ export class SettingsManager {
     out.theme = SettingsManager.enumValue(await this.pref.get('theme', 'SYSTEM') as string, ['SYSTEM', 'LIGHT', 'DARK'], 'SYSTEM');
     out.customCategories = SettingsManager.parseList(await this.pref.get('custom_categories', '') as string);
     out.customPayMethods = SettingsManager.parseList(await this.pref.get('custom_pay_methods', '') as string);
+    out.simpleMode = await this.pref.get('simple_mode', false) as boolean;
     return out;
   }
 
   async setCurrency(value: string): Promise<void> { await this.write('display_currency', value); }
   async setTheme(value: ThemeMode): Promise<void> { await this.write('theme', value); }
+  async setSimpleMode(value: boolean): Promise<void> {
+    this.pref.putSync('simple_mode', value);
+    await this.pref.flush();
+  }
   async setPeriod(value: SummaryPeriod): Promise<void> { await this.write('period', value); }
   async setSort(value: SortOrder, ascending: boolean): Promise<void> {
     this.pref.putSync('sort', value); this.pref.putSync('sort_asc', ascending); await this.pref.flush();

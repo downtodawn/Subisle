@@ -18,6 +18,8 @@ export class AppStore {
   /** 从统计页点分类图例时，暂存要筛选的分类（首页消费后清空） */
   @Trace pendingCategory: string = '';
   @Trace filterDay: number = 0;
+  /** 极简模式（纯黑无光晕），用于滚动性能对照 */
+  @Trace simpleMode: boolean = false;
   /** 每次数据重载自增，供页面 @Monitor 监听「数据变了」（数组替换但长度不变也能触发） */
   @Trace reloadTick: number = 0;
 

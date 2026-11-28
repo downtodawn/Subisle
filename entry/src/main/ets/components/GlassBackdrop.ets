@@ -1,14 +1,29 @@
+import { AppStore } from '../state/AppStore';
+
 /**
- * 页面底层弥散渐变。为了滚动跟手，这里只用一层线性渐变（不用径向光斑、不用 blur）。
+ * 页面底层：深暗底 + 顶部紫蓝氛围光晕。
+ * 极简模式（设置里可切换）→ 纯黑无光晕，用来对比滚动性能。
  */
 @ComponentV2
 export struct GlassBackdrop {
+  @Param simple: boolean = false;
+  /** 顶部安全区高度：光晕从状态栏下方开始，避免遮罩与渐变出现色差断层 */
+  @Param topInset: number = 0;
+
   build() {
-    Column()
-      .width('100%').height('100%')
-      .linearGradient({
-        angle: 155,
-        colors: [[$r('app.color.bg_grad_top'), 0], [$r('app.color.glow_2'), 0.55], [$r('app.color.bg_grad_bottom'), 1]]
-      })
+    Stack({ alignContent: Alignment.Top }) {
+      Column().width('100%').height('100%').backgroundColor($r('app.color.bg_grad_top'))
+      if (!this.simple) {
+        // 顶部紫蓝光晕：中心 #3B2D7A(45%)，向下 45% 屏幕高度渐隐到透明
+        Column()
+          .width('100%').height('45%')
+          .radialGradient({
+            center: ['50%', '0%'],
+            radius: 620,
+            colors: [[$r('app.color.glow_top'), 0], ['#0A0B16', 0.45], ['#00070A16', 1]]
+          })
+      }
+    }
+    .width('100%').height('100%')
   }
 }
