@@ -22,6 +22,8 @@ export struct SettingsPage {
   @Local status: string = '';
   /** 顶部安全区高度（vp） */
   @Local safeTop: number = 0;
+  /** 上次清理日历的结果，直接显示在入口下方（Toast 太快容易看不到） */
+  @Local calendarCleanupStatus: string = '';
   private statusTimer: number = -1;
   @Local rateUpdatedAt: number = 0;
   @Local rateLoading: boolean = false;
@@ -204,8 +206,11 @@ export struct SettingsPage {
     try {
       const subs: SubscriptionItem[] = await SubscriptionDao.getAll(this.context());
       const ids: number[] = subs.map((item: SubscriptionItem) => item.id);
+      this.calendarCleanupStatus = '正在清理…';
       const removed: number = await CalendarSyncService.cleanupExpired(this.context(), ids);
-      promptAction.showToast({ message: removed > 0 ? `已清理 ${removed} 条过期日历提醒` : '暂无过期提醒' });
+      console.info(`[SubIsle] 清理日历完成，删除 ${removed} 条`);
+      this.calendarCleanupStatus = removed > 0 ? `已清理 ${removed} 条过期日历提醒` : '暂无过期提醒';
+      promptAction.showToast({ message: this.calendarCleanupStatus });
     } catch (error) {
       console.error('清理日历提醒失败:', JSON.stringify(error));
       promptAction.showToast({ message: '清理失败，请稍后再试' });
@@ -305,7 +310,8 @@ export struct SettingsPage {
         Row({ space: 10 }) {
           Column({ space: 3 }) {
             Text('清理过期日历提醒').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text('删除本应用写入的过期倒计时日程，不影响个人日程').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+            Text(this.calendarCleanupStatus.length > 0 ? this.calendarCleanupStatus : '删除本应用写入的过期倒计时日程，不影响个人日程')
+              .fontSize(11).fontColor(this.calendarCleanupStatus.length > 0 ? $r('app.color.accent') : $r('app.color.text_secondary')).maxLines(1)
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.width('100%').onClick(() => {

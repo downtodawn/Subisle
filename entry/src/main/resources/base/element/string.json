@@ -2,17 +2,23 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "Subnook 记账应用"
+      "value": "SubIsle 订阅账单"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "Subnook 主界面"
+      "value": "SubIsle 主界面"
     },
     {
       "name": "EntryAbility_label",
-      "value": "Subnook"
+      "value": "SubIsle"
     },
-    { "name": "reason_read_calendar", "value": "\u8bfb\u53d6\u65e5\u5386\u7528\u4e8e\u663e\u793a\u5df2\u540c\u6b65\u7684\u8d26\u5355\u65e5" },
-    { "name": "reason_write_calendar", "value": "\u5199\u5165\u8d26\u5355\u65e5\u5230\u7cfb\u7edf\u65e5\u5386\u5e76\u8bbe\u7f6e\u63d0\u524d\u63d0\u9192" }
+    {
+      "name": "reason_read_calendar",
+      "value": "读取日历用于显示已同步的账单日"
+    },
+    {
+      "name": "reason_write_calendar",
+      "value": "写入账单日到系统日历并设置提前提醒"
+    }
   ]
 }
