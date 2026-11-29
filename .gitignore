@@ -13,3 +13,16 @@ oh_modules/
 *.cer
 *.p12
 local.properties
+
+# 个人开发笔记 / 本机构建脚本（不入库）
+PROJECT.md
+progress.md
+TODO清单.md
+交接速查.md
+开发清单_P0P1P2.md
+待真机验证清单.md
+过夜提示词.md
+验收报告*.md
+plan-stage*.md
+build-dsh*.bat
+phoneSettingConfig_Phone.json
