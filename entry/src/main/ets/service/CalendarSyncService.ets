@@ -112,13 +112,21 @@ export class CalendarSyncService {
     }
   }
 
+  /** 金额文案：按币种给符号，外币绝不硬拼 ¥ */
+  private static moneyText(amount: number, currency: string): string {
+    const symbols: Record<string, string> = { 'CNY': '¥', 'HKD': 'HK$', 'TWD': 'NT$', 'JPY': 'JP¥', 'USD': 'US$', 'SGD': 'S$' };
+    const symbol: string = symbols[currency] ?? '';
+    const fixed: string = amount % 1 === 0 ? `${amount.toFixed(0)}` : amount.toFixed(2);
+    return symbol.length > 0 ? `${symbol}${fixed}` : `${fixed} ${currency}`;
+  }
+
   /** 扣款前 min(N,5) 天 到 前 1 天，每天一条倒计时日程（不写扣款当天；早于今天的跳过） */
   private static makeCountdownEvents(sub: SubscriptionItem): calendarManager.Event[] {
     const ahead = Math.min(5, Math.max(0, sub.remindDaysBefore));
     if (ahead <= 0) return [];
     const due = LocalDateLite.fromEpochDay(sub.nextBillingDay);
     const todayEpoch = LocalDateLite.today().toEpochDay();
-    const money = `¥${sub.currency === 'CNY' ? sub.amount.toFixed(2) : `${sub.amount} ${sub.currency}`}`;
+    const money = CalendarSyncService.moneyText(sub.amount, sub.currency);
     const out: calendarManager.Event[] = [];
     for (let offset = ahead; offset >= 1; offset--) {
       const day = due.plusDays(-offset);

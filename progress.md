@@ -1644,3 +1644,17 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 3. 点击标签：`isManualClick = true` + 立即高亮 + 按累计 groupHeights 滚到该分组顶部；只有用户手指按下列表才解锁
 真机验证（逐步截图 10 步）：高亮严格依次 影视→音乐→AI→云存储→购物→社交→游戏→学习→出行，无跳动；
 底部点「游戏」→ 高亮游戏并滚到「游戏 8」标题，不回跳 ✅
+
+## 2026-11-29 12:00 收尾 8 项（编译通过；手机 hdc 断开暂未装机）
+1. **保存秒回**：EditPage.save 去掉主流程里的日历/提醒 await，本地写库后立即 `router.back()`；
+   新增 `runBackgroundSync()`（setTimeout 30ms + 内部 async）在后台做 日历同步 / Scheduler / BillSync / reloadAll
+2. **浅色上半屏发黑**：真因是 `glow_top` 这个颜色资源只加在了 dark 里，浅色缺失 → 渲染黑色；
+   已在 base 补 `glow_top #33A78BFA`
+3. 设置页：合并两个「外观与数据」分组（极简模式与最近删除/主题/备份同组）；极简模式副标题去掉括号；
+   删除订阅 Toast 改成「已删除」
+4. 日历：`CalendarSyncService.moneyText()` 按币种给符号（CNY ¥ / HKD HK$ / TWD NT$ / JPY JP¥ / USD US$ / SGD S$），不再硬拼 ¥；
+   设置页「清空订阅数据」前先遍历订阅逐个 `removeBillEvent` 清系统日历
+5. 键盘：`setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE)`（页面压缩而非整体上移，导航栏不再被顶出），表单 `clip(true)` + 底部留 280vp
+6. 统计未来月份：聚合时**跳过 DB 的 pending 行**，改为遍历 autoRenew 订阅用 `Billing.occurrences` 推演 `[max(本月开始, 今天+1), 本月末]` 的待扣款，
+   `待扣款合计/日历琥珀色/分类占比` 全部改用推演结果（未来 3 个月都有数据）
+7. 删除编辑页「预付余额/充值」整块

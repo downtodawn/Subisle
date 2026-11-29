@@ -113,7 +113,7 @@ export struct SubscriptionCard {
                 fontColor: '#DC2626',
                 action: () => {
                   this.showActions = false;
-                  promptAction.showToast({ message: '虽然你删除了这份订单，但我会记在心里的' });
+                  promptAction.showToast({ message: '已删除' });
                   this.onDelete(this.item.id);
                 }
               }

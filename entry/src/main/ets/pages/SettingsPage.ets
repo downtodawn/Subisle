@@ -203,6 +203,15 @@ export struct SettingsPage {
     try {
       // 先撤掉所有提醒，避免删了订阅还在弹通知
       await NotificationService.cancelAll(this.context());
+      // 同步清掉系统日历里的旧日程（否则日历会残留已删订阅的倒计时）
+      try {
+        const subs = await SubscriptionDao.getAll(this.context());
+        for (const sub of subs) {
+          if (sub.calendarEventId.length > 0) {
+            await CalendarSyncService.removeBillEvent(this.context(), sub.calendarEventId);
+          }
+        }
+      } catch (calendarError) { console.error('清空日历日程失败:', JSON.stringify(calendarError)); }
       const db = await DatabaseHelper.getStore(this.context());
       // 订阅、账单、充值一起清，否则统计会继续显示旧账单
       await db.executeSql('DELETE FROM subscriptions;');
@@ -300,7 +309,7 @@ export struct SettingsPage {
         Row({ space: 10 }) {
           Column({ space: 3 }) {
             Text('极简模式').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text('纯黑底、关闭光晕（用来对比滚动是否更跟手）').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(2)
+            Text('纯色底、关闭光晕').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(2)
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Toggle({ type: ToggleType.Switch, isOn: this.store.simpleMode })
             .onChange(async (value: boolean) => {
@@ -309,13 +318,8 @@ export struct SettingsPage {
               await this.manager.setSimpleMode(value);
             })
         }.width('100%')
-      }.width('100%').padding(14).borderRadius(16).backgroundColor($r('app.color.card_solid'))
-.border({ width: 0.8, color: $r('app.color.glass_stroke') })
-.shadow({ radius: 10, color: $r('app.color.glass_shadow'), offsetY: 3 }).alignItems(HorizontalAlign.Start)
-
-      this.groupTitle('外观与数据')
-      Column({ space: 10 }) {
-        // 最近删除（垃圾桶）：放在「外观与数据」组最上面，带图标和数量角标
+        Divider().color($r('app.color.bg_page'))
+        // 最近删除（垃圾桶）
         Row({ space: 10 }) {
           Text('🗑').fontSize(18).maxLines(1)
           Column({ space: 2 }) {

@@ -127,6 +127,10 @@
     {
       "name": "nav_glass_solid",
       "value": "#E6FFFFFF"
+    },
+    {
+      "name": "glow_top",
+      "value": "#33A78BFA"
     }
   ]
 }

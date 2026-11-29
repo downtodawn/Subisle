@@ -1,6 +1,6 @@
 import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
-import { window } from '@kit.ArkUI';
+import { window, KeyboardAvoidMode } from '@kit.ArkUI';
 import { SubscriptionDao, SubscriptionItem, CycleUnit, InstallmentMethod } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 import { CURRENCIES, CurrencyInfo } from '../data/Currencies';
@@ -79,6 +79,8 @@ struct EditPage {
   private editId: number = 0;
 
   aboutToAppear(): void {
+    try { this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE); }
+    catch (error) { /* 低版本忽略 */ }
     this.initSafeTop();
     // getParams() 在没有参数时返回的是 undefined（不是 null）——只判 null 会崩
     // 2026-11-25 真机崩溃：TypeError: Cannot load property of null or undefined（EditPage aboutToAppear）
@@ -278,6 +280,35 @@ struct EditPage {
     return LocalDateLite.today();
   }
 
+  /** 保存后的后台任务：系统日历 / 代理提醒 / 账单重算 / 刷新首页（不阻塞返回） */
+  private runBackgroundSync(): void {
+    const context = this.context();
+    const item: SubscriptionItem = this.item;
+    setTimeout(() => {
+      void (async () => {
+        try {
+          if (item.syncToCalendar) {
+            item.calendarEventId = item.calendarEventId.length === 0
+              ? await CalendarSyncService.addBillEvent(context, item)
+              : await CalendarSyncService.updateBillEvent(context, item);
+          } else if (item.calendarEventId.length > 0) {
+            await CalendarSyncService.removeBillEvent(context, item.calendarEventId);
+            item.calendarEventId = '';
+          }
+          if (item.id > 0) await SubscriptionDao.update(context, item);
+        } catch (calendarError) {
+          console.error('后台同步日历失败:', JSON.stringify(calendarError));
+        }
+        try { await Scheduler.schedule(context); }
+        catch (notifyError) { console.error('后台重排提醒失败:', JSON.stringify(notifyError)); }
+        try { await BillSyncService.resyncSubscription(context, item.id); }
+        catch (syncError) { console.error('后台账单重算失败:', JSON.stringify(syncError)); }
+        try { await AppStore.getInstance().reloadAll(); }
+        catch (reloadError) { console.error('后台刷新失败:', JSON.stringify(reloadError)); }
+      })();
+    }, 30);
+  }
+
   private async save(): Promise<void> {
     if (this.saving) return;   // 上一次还没存完，忽略这次点击
     if (!this.loaded) {
@@ -343,20 +374,6 @@ struct EditPage {
     this.item.syncToCalendar = this.syncToCalendar;
     this.item.iconType = this.iconType; this.item.note = this.note; this.item.active = true;
     try {
-      try {
-        if (this.item.syncToCalendar) {
-          if (this.item.calendarEventId.length === 0) {
-            this.item.calendarEventId = await CalendarSyncService.addBillEvent(this.context(), this.item);
-          } else {
-            this.item.calendarEventId = await CalendarSyncService.updateBillEvent(this.context(), this.item);
-          }
-        } else if (this.item.calendarEventId.length > 0) {
-          await CalendarSyncService.removeBillEvent(this.context(), this.item.calendarEventId);
-          this.item.calendarEventId = '';
-        }
-      } catch (calendarError) {
-        console.error('同步系统日历失败:', JSON.stringify(calendarError));
-      }
       if (this.editId > 0) {
         // 关键：编辑页只负责「表单字段」，余额/创建时间/排序/分期进度/日历事件号这些
         // 必须从数据库里最新的那行带回来，否则会被 this.item 里的旧快照覆盖
@@ -384,15 +401,11 @@ struct EditPage {
       } else {
         await SubscriptionDao.insert(this.context(), this.item);
       }
-      // 提醒开关/提前天数可能变了，重排通知
-      try { await Scheduler.schedule(this.context()); }
-      catch (notifyError) { console.error('保存后重排提醒失败:', JSON.stringify(notifyError)); }
-      // 金额/周期/日期改过之后，重算这条订阅的实际账单（修统计里金额对不上）
-      try { await BillSyncService.resyncSubscription(this.context(), this.item.id); }
-      catch (syncError) { console.error('账单重算失败:', JSON.stringify(syncError)); }
-      // 关键：保存后刷新全局 store，否则首页的三项指标还是旧值
-      await AppStore.getInstance().reloadAll();
+      // 立即返回：日历/提醒等跨进程 IPC 全部丢到后台，避免卡 5~10 秒
       router.back({ url: 'pages/Index' });
+      this.saving = false;
+      this.runBackgroundSync();
+      return;
     } catch (e) {
       console.error('保存订阅失败:', JSON.stringify(e));
       promptAction.showToast({ message: '保存失败，请重试' });
@@ -552,40 +565,6 @@ struct EditPage {
               Text('提前天数').fontColor($r('app.color.text_primary')).maxLines(1)
               TextInput({ text: this.remindDaysText, placeholder: '3' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.remindDaysText = value; })
             }.width('100%').justifyContent(FlexAlign.Start)
-            if (this.editId > 0 && this.kind === 'SUBSCRIPTION') {
-              this.sectionTitle('预付余额')
-              Row({ space: 8 }) {
-                Column({ space: 3 }) {
-                  Text(`当前余额 ${formatAmount(this.balanceValue, this.currency)}`).fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-                  Text('预充的钱会先记在余额里，到期自动抵扣').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
-                }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              }.width('100%').padding(12).borderRadius(14)
-                .backgroundColor($r('app.color.card_solid'))
-                .clip(true)
-                .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-              Row({ space: 8 }) {
-                TextInput({ text: this.topUpText, placeholder: '充值金额' }).type(InputType.Number)
-                  .fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).layoutWeight(1)
-                  .onChange((v: string) => { this.topUpText = v; })
-                Button('充值').fontSize(13).fontColor($r('app.color.text_on_accent')).backgroundColor($r('app.color.accent'))
-                  .onClick(() => { this.addTopUp(); })
-              }.width('100%')
-              if (this.topUps.length > 0) {
-                Column({ space: 6 }) {
-                  ForEach(this.topUps.slice(0, 5), (item: TopUpItem) => {
-                    Row({ space: 8 }) {
-                      Text(`${LocalDateLite.fromEpochDay(item.day).toIsoString()}`).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1).maxLines(1)
-                      Text(formatAmount(item.amount, item.currency)).fontSize(12).fontColor($r('app.color.text_primary')).maxLines(1)
-                      Text('删除').fontSize(11).fontColor($r('app.color.accent_danger')).maxLines(1)
-                        .onClick(() => { this.removeTopUp(item); })
-                    }.width('100%')
-                  }, (item: TopUpItem) => `${item.id}`)
-                }.width('100%').padding(12).borderRadius(14).alignItems(HorizontalAlign.Start)
-                  .backgroundColor($r('app.color.card_solid'))
-                  .clip(true)
-                  .border({ width: 0.8, color: $r('app.color.glass_stroke') })
-              }
-            }
             // 「同步账单到系统日历」放在「提前天数」下方、「备注」标题上方（2026-11-27 修正位置）
             Row() {
               Text('同步账单到系统日历').fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1)
@@ -595,8 +574,8 @@ struct EditPage {
             this.sectionTitle('备注')
             TextArea({ text: this.note, placeholder: '可选' }).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).height(90).onChange((value: string) => { this.note = value; })
           }
-          .width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ left: 16, right: 16, bottom: 24 })
-        }.layoutWeight(1)
+          .width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ left: 16, right: 16, bottom: 280 })
+        }.layoutWeight(1).clip(true)
       }
       if (this.iconPickerOpen) {
         Stack({ alignContent: Alignment.Center }) {

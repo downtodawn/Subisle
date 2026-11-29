@@ -51,6 +51,7 @@ export struct StatsPage {
   @Local aggPendingMap: Map<number, number> = new Map<number, number>();
   @Local aggCatMap: Map<string, number> = new Map<string, number>();
   @Local aggTotal: number = 0;
+  @Local aggPendingTotal: number = 0;
   @Local aggMonthlyAvg: number = 0;
   @Local aggRank: string[] = [];
   /** 顶部安全区高度（vp），避免内容滚进状态栏 */
@@ -230,6 +231,7 @@ export struct StatsPage {
     for (const payment of this.payments) {
       if (payment.undo !== null || payment.billingDay < from || payment.billingDay > to) continue;
       if (!ids.has(payment.subscriptionId)) continue;
+      if (payment.pending) continue;   // 待扣款统一由订阅周期推演，避免 DB 只有下一条 pending 时未来月份为 0
       const value: number = rates.convert(payment.amount, payment.currency, 'CNY');
       total += value;
       const day: number = payment.billingDay;
@@ -247,18 +249,37 @@ export struct StatsPage {
         byDayOfMonth.set(d.day, (byDayOfMonth.get(d.day) ?? 0) + entry[1]);
       }
     }
-    // 已扣 / 待扣 分开按「几号」聚合，日历配色 O(1) 读取
+    // 已扣：直接读 DB 的非 pending 账单
     if (this.viewMode === '月') {
       for (const payment of this.payments) {
-        if (payment.undo !== null) continue;
+        if (payment.undo !== null || payment.pending) continue;
         if (!ids.has(payment.subscriptionId)) continue;
         const date: LocalDateLite = LocalDateLite.fromEpochDay(payment.billingDay);
         if (date.year !== this.year || date.month !== this.month) continue;
-        const value: number = rates.convert(payment.amount, payment.currency, 'CNY');
-        const target: Map<number, number> = payment.pending ? pendingByDay : paidByDay;
-        target.set(date.day, (target.get(date.day) ?? 0) + value);
+        paidByDay.set(date.day, (paidByDay.get(date.day) ?? 0) + rates.convert(payment.amount, payment.currency, 'CNY'));
       }
     }
+    // 待扣：按订阅周期向后推演（自动续费），保证未来 3 个月翻页都有琥珀黄
+    const todayEpoch: number = LocalDateLite.today().toEpochDay();
+    const pendingStart: number = Math.max(from, todayEpoch + 1);
+    let pendingTotal: number = 0;
+    if (pendingStart <= to) {
+      for (const sub of this.activeSubs()) {
+        if (!sub.autoRenew) continue;
+        const occurrences: LocalDateLite[] = Billing.occurrences(sub, LocalDateLite.fromEpochDay(pendingStart), LocalDateLite.fromEpochDay(to));
+        for (const day of occurrences) {
+          if (day.toEpochDay() < (sub.nextBillingDay > 0 ? sub.nextBillingDay : 0)) continue;
+          const value: number = rates.convert(Billing.amountOn(sub, day), sub.currency, 'CNY');
+          if (value <= 0) continue;
+          pendingTotal += value;
+          if (this.viewMode === '月' && day.year === this.year && day.month === this.month) {
+            pendingByDay.set(day.day, (pendingByDay.get(day.day) ?? 0) + value);
+          }
+        }
+      }
+    }
+    this.aggPendingTotal = pendingTotal;
+    total += pendingTotal;
     this.aggDayMap = byDayOfMonth;
     this.aggPaidMap = paidByDay;
     this.aggPendingMap = pendingByDay;
@@ -278,13 +299,7 @@ export struct StatsPage {
     return this.payments.filter((p: PaymentItem) => p.undo === null && !p.pending && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
       .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
   }
-  private dueTotal(): number {
-    const from = (this.viewMode === '年' ? this.yearStart() : this.monthStart()).toEpochDay();
-    const to = (this.viewMode === '年' ? this.yearEnd() : this.monthEnd()).toEpochDay();
-    const rates = statsRates(); const ids = this.validSubIds();
-    return this.payments.filter((p: PaymentItem) => p.undo === null && p.pending && p.billingDay >= from && p.billingDay <= to && ids.has(p.subscriptionId))
-      .reduce((sum: number, p: PaymentItem) => sum + rates.convert(p.amount, p.currency, 'CNY'), 0);
-  }
+  private dueTotal(): number { return this.aggPendingTotal; }
   private monthTotal(): number { return this.aggTotal; }
   private monthlyAvg(): number { return this.aggMonthlyAvg; }
   private money(value: number): string { return formatAmount(value, 'CNY'); }
