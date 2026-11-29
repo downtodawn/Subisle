@@ -6,3 +6,10 @@ node_modules/
 oh_modules/
 *.hap
 *.log
+
+# 本机签名材料（含机器绑定密码，绝不入库）
+.sign/
+*.p7b
+*.cer
+*.p12
+local.properties
