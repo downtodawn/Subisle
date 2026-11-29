@@ -7,6 +7,12 @@ import { LocalDateLite } from '../utils/LocalDateLite';
 /** 管理订阅账单在系统默认日历中的事件。 */
 export class CalendarSyncService {
   private static handle: calendarManager.Calendar | null = null;
+  /** 本应用专属日历账户（与个人日程彻底隔离） */
+  private static readonly ACCOUNT_NAME: string = 'SubIsleReminders';
+  private static readonly DISPLAY_NAME: string = 'SubIsle 订阅提醒';
+  private static readonly CAL_COLOR: string = '#6D28D9';
+  /** 写进日程 description 的归属标记，清理时据此只删自己的 */
+  static readonly MARK: string = 'SubIsle:';;
 
   /** 诊断日历同步的每一步，返回详细日志。 */
   static async diagnose(context: common.UIAbilityContext): Promise<string[]> {
@@ -59,6 +65,72 @@ export class CalendarSyncService {
   }
 
   /** 检查并申请日历权限，然后缓存默认日历。 */
+  /** 获取（不存在则创建）本应用的专属日历，避免写进用户个人日程 */
+  private static async ownCalendar(context: common.UIAbilityContext,
+    manager: calendarManager.CalendarManager): Promise<calendarManager.Calendar | null> {
+    try {
+      const all: calendarManager.Calendar[] = await manager.getAllCalendars();
+      for (const cal of all) {
+        const account = cal.getAccount();
+        if (account !== undefined && account.name === CalendarSyncService.ACCOUNT_NAME) return cal;
+      }
+      const created: calendarManager.Calendar = await manager.createCalendar({
+        name: CalendarSyncService.ACCOUNT_NAME,
+        type: calendarManager.CalendarType.LOCAL,
+        displayName: CalendarSyncService.DISPLAY_NAME
+      });
+      try { await created.setConfig({ color: CalendarSyncService.CAL_COLOR, enableReminder: true }); }
+      catch (configError) { console.error('设置日历颜色失败:', JSON.stringify(configError)); }
+      return created;
+    } catch (error) {
+      console.error('创建专属日历失败，回退默认日历:', JSON.stringify(error));
+      try { return await manager.getCalendar(); }
+      catch (fallbackError) { return null; }
+    }
+  }
+
+  /**
+   * 清理本应用写入的过期 / 孤立日程（只删带 SubIsle 标记的，绝不碰个人日程）：
+   * - 结束时间早于今天 00:00
+   * - 或所属订阅已不存在（activeIds 里没有）
+   */
+  static async cleanupExpired(context: common.UIAbilityContext, activeIds: number[]): Promise<number> {
+    if (!await CalendarSyncService.ensureReady(context)) return 0;
+    let removed: number = 0;
+    const todayStart: number = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime();
+    const horizon: number = Date.now() + 400 * 24 * 60 * 60 * 1000;
+    try {
+      const manager = calendarManager.getCalendarManager(context);
+      const calendars: calendarManager.Calendar[] = await manager.getAllCalendars();
+      for (const cal of calendars) {
+        let events: calendarManager.Event[] = [];
+        try {
+          events = await cal.getEvents(calendarManager.EventFilter.filterByTime(0, horizon),
+            ['id', 'description', 'endTime', 'title'] as (keyof calendarManager.Event)[]);
+        } catch (readError) { continue; }
+        const dead: number[] = [];
+        for (const ev of events) {
+          const desc: string = ev.description ?? '';
+          if (!desc.includes(CalendarSyncService.MARK)) continue;   // 不是本应用写的
+          const match = /subId=(\d+)/.exec(desc);
+          const subId: number = match !== null ? Number(match[1]) : -1;
+          const endTime: number = ev.endTime ?? 0;
+          const expired: boolean = endTime > 0 && endTime < todayStart;
+          const orphan: boolean = subId > 0 && !activeIds.includes(subId);
+          const eventId: number = ev.id ?? 0;
+          if ((expired || orphan) && eventId > 0) dead.push(eventId);
+        }
+        if (dead.length > 0) {
+          try { await cal.deleteEvents(dead); removed += dead.length; }
+          catch (delError) { console.error('批量删除日历事件失败:', JSON.stringify(delError)); }
+        }
+      }
+    } catch (error) {
+      console.error('清理过期日历提醒失败:', JSON.stringify(error));
+    }
+    return removed;
+  }
+
   static async ensureReady(context: common.UIAbilityContext): Promise<boolean> {
     try {
       const access = abilityAccessCtrl.createAtManager();
@@ -72,8 +144,8 @@ export class CalendarSyncService {
         if (result.authResults.length < 2 || result.authResults[0] !== 0 || result.authResults[1] !== 0) return false;
       }
       const manager = calendarManager.getCalendarManager(context);
-      CalendarSyncService.handle = await manager.getCalendar();
-      return true;
+      CalendarSyncService.handle = await CalendarSyncService.ownCalendar(context, manager);
+      return CalendarSyncService.handle !== null;
     } catch (error) {
       console.error('初始化系统日历失败:', JSON.stringify(error));
       return false;
@@ -141,7 +213,7 @@ export class CalendarSyncService {
         startTime: start,
         endTime: start + 24 * 60 * 60 * 1000 - 1000,
         isAllDay: true,
-        description: (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
+        description: `${CalendarSyncService.MARK} subId=${sub.id}\n` + (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
       };
       out.push(event);
     }

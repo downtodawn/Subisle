@@ -1683,3 +1683,16 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 3. **极简模式开关恢复**：设置 →「外观与数据」→ 极简模式（副标题只留「纯色底、关闭光晕」），
    并把纯色底改成**跟随主题**（浅色 #F5F6F8 / 深色 #000000）→ 不会再出现浅色下状态栏变黑
 状态：编译通过；手机 hdc 断开（用户外出），待装机验证
+
+## 2026-11-29 13:00 系统日历隔离（做法 A：专属日历账户）+ 清理过期入口
+1. `CalendarSyncService` 新增专属日历：账户名 `SubIsleReminders`、显示名 **SubIsle 订阅提醒**、颜色 `#6D28D9`
+   - `ownCalendar()`：先 `getAllCalendars()` 按账户名找，找不到就 `createCalendar()`（type=LOCAL）并 `setConfig({color, enableReminder})`
+   - `ensureReady()` 改为绑定这个专属日历（失败才回退默认日历）
+   - 所有倒计时日程的 `description` 加归属标记 `SubIsle: subId=<id>`，用于安全识别
+2. 新增 `cleanupExpired(context, activeIds)`：遍历**所有日历**，只删 `description` 含 `SubIsle:` 且
+   （结束时间 < 今天 00:00 或 subId 已不存在）的日程 → **绝不误删个人日程**
+3. 设置 →「提醒与日历」新增入口 **清理过期日历提醒**：
+   - 确认弹窗文案「将清理今天之前由本应用写入的过期日历提醒，不影响您的个人日程。」
+   - 异步清理后 Toast：`已清理 N 条过期日历提醒` / `暂无过期提醒`
+4. 按用户要求**先撤回改名与图标**：`app_name`/`EntryAbility_label` 恢复 `Subnook`，官方图标资源回滚到 2d1f20c
+真机：设置页已出现该入口、确认弹窗文案正确；专属日历需在华为日历「日历管理」里确认（待用户验收）

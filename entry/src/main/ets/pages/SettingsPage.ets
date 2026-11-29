@@ -1,5 +1,5 @@
 import router from '@ohos.router';
-import { window } from '@kit.ArkUI';
+import { window, promptAction } from '@kit.ArkUI';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { AppSettings, SettingsManager, ThemeMode } from '../data/SettingsManager';
 import { BackupManager } from '../data/BackupManager';
@@ -199,6 +199,19 @@ export struct SettingsPage {
       }
     } catch (_e) { this.status = '导入失败：文件格式不受支持或已损坏'; }
   }
+  /** 清理本应用专属日历中过期的倒计时日程 */
+  private async cleanupCalendar(): Promise<void> {
+    try {
+      const subs: SubscriptionItem[] = await SubscriptionDao.getAll(this.context());
+      const ids: number[] = subs.map((item: SubscriptionItem) => item.id);
+      const removed: number = await CalendarSyncService.cleanupExpired(this.context(), ids);
+      promptAction.showToast({ message: removed > 0 ? `已清理 ${removed} 条过期日历提醒` : '暂无过期提醒' });
+    } catch (error) {
+      console.error('清理日历提醒失败:', JSON.stringify(error));
+      promptAction.showToast({ message: '清理失败，请稍后再试' });
+    }
+  }
+
   private async clearData(): Promise<void> {
     try {
       // 先撤掉所有提醒，避免删了订阅还在弹通知
@@ -287,6 +300,22 @@ export struct SettingsPage {
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.width('100%').onClick(() => router.pushUrl({ url: 'pages/ReminderBatchPage' }))
+        Divider().color($r('app.color.bg_page'))
+        // 清理过期日历提醒：只删本应用专属日历里带标记的过期/孤立体日程
+        Row({ space: 10 }) {
+          Column({ space: 3 }) {
+            Text('清理过期日历提醒').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('删除本应用写入的过期倒计时日程，不影响个人日程').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
+        }.width('100%').onClick(() => {
+          AlertDialog.show({
+            title: '清理过期日历提醒',
+            message: '将清理今天之前由本应用写入的过期日历提醒，不影响您的个人日程。',
+            primaryButton: { value: '取消', action: () => {} },
+            secondaryButton: { value: '清理', fontColor: '#DC2626', action: () => { this.cleanupCalendar(); } }
+          });
+        })
         Divider().color($r('app.color.bg_page'))
         Row({ space: 8 }) {
           Column({ space: 3 }) {
