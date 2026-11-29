@@ -1749,3 +1749,8 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - `ensureReady()` 之后执行 `rebuildAll()`：遍历所有 `syncToCalendar` 的订阅，清空 calendarEventId 后重新 `addBillEvent()` 并写回数据库
 - 真机验证：点「查看已同步日历日程」触发迁移 → 华为日历「应用日程」里已显示 **Subisle 订阅提醒**，弹窗列出重建后的 6 条日程（2 订阅 × 3 天）✅
 - 顺带把 UI 里残留的 `SubIsle` 文案统一成 `Subisle`（弹窗标题、入口说明）
+
+## 2026-11-29 23:45 图标留白调整
+- 反馈：新图标主体太满、不好看
+- 处理：取原图四角底色做暗紫画布（原图整体压暗 35% + 45% 混合作氛围），主体缩到 **78%** 居中 → 四周留出呼吸感
+- `background.png` / `startIcon.png` 同步更新；真机桌面确认留白正常
