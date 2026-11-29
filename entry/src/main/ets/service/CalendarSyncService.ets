@@ -129,34 +129,33 @@ export class CalendarSyncService {
    * - 结束时间早于今天 00:00
    * - 或所属订阅已不存在（activeIds 里没有）
    */
-  static async cleanupExpired(context: common.UIAbilityContext, activeIds: number[]): Promise<number> {
+  static async cleanupExpired(context: common.UIAbilityContext, activeNames: string[]): Promise<number> {
     if (!await CalendarSyncService.ensureReady(context)) return 0;
     let removed: number = 0;
-    const todayStart: number = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime();
+    const now: Date = new Date();
+    const todayStart: number = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const horizon: number = Date.now() + 400 * 24 * 60 * 60 * 1000;
     try {
       const manager = calendarManager.getCalendarManager(context);
       const calendars: calendarManager.Calendar[] = await manager.getAllCalendars();
       for (const cal of calendars) {
+        const account = cal.getAccount();
+        if (account === undefined || account.name !== CalendarSyncService.ACCOUNT_NAME) continue;  // 只清自己的日历
         let events: calendarManager.Event[] = [];
         try {
           events = await cal.getEvents(calendarManager.EventFilter.filterByTime(0, horizon),
-            ['id', 'description', 'endTime', 'title'] as (keyof calendarManager.Event)[]);
+            ['id', 'endTime', 'title'] as (keyof calendarManager.Event)[]);
         } catch (readError) { continue; }
         const dead: number[] = [];
         for (const ev of events) {
           const eventId: number = ev.id ?? 0;
           if (eventId <= 0) continue;
-          const desc: string = ev.description ?? '';
+          const endTime: number = ev.endTime ?? 0;
+          const expired: boolean = endTime > 0 && endTime < todayStart;
           const title: string = ev.title ?? '';
-          if (desc.includes(CalendarSyncService.MARK)) {
-            const match = /subId=(\d+)/.exec(desc);
-            const subId: number = match !== null ? Number(match[1]) : -1;
-            const endTime: number = ev.endTime ?? 0;
-            const expired: boolean = endTime > 0 && endTime < todayStart;
-            const orphan: boolean = subId > 0 && !activeIds.includes(subId);
-            if (expired || orphan) dead.push(eventId);
-          }
+          // 标题应以某个现存订阅名开头；对不上说明订阅已删（孤立残留）
+          const known: boolean = activeNames.some((name: string) => title.startsWith(name));
+          if (expired || !known) dead.push(eventId);
         }
         if (dead.length > 0) {
           try { await cal.deleteEvents(dead); removed += dead.length; }
@@ -251,7 +250,7 @@ export class CalendarSyncService {
         startTime: start,
         endTime: start + 24 * 60 * 60 * 1000 - 1000,
         isAllDay: true,
-        description: `${CalendarSyncService.MARK} subId=${sub.id}\n` + (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
+        description: (sub.note.length > 0 ? `${sub.note}\n` : '') + `金额：${sub.amount} ${sub.currency}`
       };
       out.push(event);
     }

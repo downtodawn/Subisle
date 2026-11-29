@@ -221,9 +221,9 @@ export struct SettingsPage {
   private async cleanupCalendar(): Promise<void> {
     try {
       const subs: SubscriptionItem[] = await SubscriptionDao.getAll(this.context());
-      const ids: number[] = subs.map((item: SubscriptionItem) => item.id);
+      const names: string[] = subs.map((item: SubscriptionItem) => item.name);
       this.calendarCleanupStatus = '正在清理…';
-      const removed: number = await CalendarSyncService.cleanupExpired(this.context(), ids);
+      const removed: number = await CalendarSyncService.cleanupExpired(this.context(), names);
       console.info(`[SubIsle] 清理日历完成，删除 ${removed} 条`);
       this.calendarCleanupStatus = removed > 0 ? `已清理 ${removed} 条过期日历提醒` : '暂无过期提醒';
       promptAction.showToast({ message: this.calendarCleanupStatus });
