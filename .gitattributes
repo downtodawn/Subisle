@@ -1,0 +1,6 @@
+# 语言统计：本机脚本不计入
+*.bat linguist-vendored
+*.ps1 linguist-vendored
+# 文档与截图不计入代码统计
+docs/** linguist-documentation
+*.md linguist-documentation
