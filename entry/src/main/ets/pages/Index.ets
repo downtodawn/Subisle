@@ -256,25 +256,21 @@ struct Index {
         Column({ space: 14 }) {
           Row({ space: 10 }) {
             Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
-            // 右上角「＋ 添加订阅」：36×36 圆形微透明玻璃，按下有小范围高光
-            Stack() {
-              if (this.plusPressed) {
-                Row().width(36).height(36).borderRadius(18)
-                  .radialGradient({ center: ['50%', '50%'], radius: 26, colors: [['#663B82F6', 0], ['#003B82F6', 1]] })
-              }
-              Text('＋').fontSize(20).fontWeight(FontWeight.Medium).fontColor($r('app.color.tab_selected'))
-                .textAlign(TextAlign.Center).includeFontPadding(false)
-            }
-            .width(36).height(36).borderRadius(18)
-            .backgroundColor($r('app.color.top_btn_fill'))
-            .border({ width: 0.8, color: $r('app.color.top_btn_stroke') })
-            .onTouch((event: TouchEvent) => {
-              if (event.type === TouchType.Down) { this.plusPressed = true; }
-              else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-                animateTo({ duration: 180, curve: Curve.EaseOut }, () => { this.plusPressed = false; });
-              }
-            })
-            .onClick(() => this.openPicker())
+            // 右上角「＋ 添加订阅」：与「自定义订阅」同款紫蓝渐变方块，按下轻微缩放
+            Text('＋').fontSize(22).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+              .textAlign(TextAlign.Center).includeFontPadding(false)
+              .width(40).height(40).borderRadius(13)
+              .linearGradient({ angle: 120, colors: [['#6D5CE7', 0], ['#8B5CF6', 1]] })
+              .shadow({ radius: 10, color: '#4D6D5CE7', offsetY: 4 })
+              .scale({ x: this.plusPressed ? 0.92 : 1, y: this.plusPressed ? 0.92 : 1 })
+              .animation({ duration: 140, curve: Curve.EaseOut })
+              .onTouch((event: TouchEvent) => {
+                if (event.type === TouchType.Down) { this.plusPressed = true; }
+                else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                  animateTo({ duration: 160, curve: Curve.EaseOut }, () => { this.plusPressed = false; });
+                }
+              })
+              .onClick(() => this.openPicker())
           }.width('100%')
           SummaryHeader({ items: [...this.store.activeSubs, ...this.store.activeInstallments], period: this.period, currency: this.store.displayCurrency,
             onPeriodChange: (period: SummaryPeriod) => { this.period = period; },
