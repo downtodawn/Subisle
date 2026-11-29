@@ -65,6 +65,12 @@ export class CalendarSyncService {
   }
 
   /** 检查并申请日历权限，然后缓存默认日历。 */
+  /** 旧版本写入的日程标题特征（用于一次性清理，避免误删个人日程） */
+  private static isLegacyTitle(title: string): boolean {
+    if (title.length === 0) return false;
+    return title.includes('距扣款还有') || title.includes('最后一天·明天扣款') || title.endsWith('账单日');
+  }
+
   /** 获取（不存在则创建）本应用的专属日历，避免写进用户个人日程 */
   private static async ownCalendar(context: common.UIAbilityContext,
     manager: calendarManager.CalendarManager): Promise<calendarManager.Calendar | null> {
@@ -110,15 +116,21 @@ export class CalendarSyncService {
         } catch (readError) { continue; }
         const dead: number[] = [];
         for (const ev of events) {
-          const desc: string = ev.description ?? '';
-          if (!desc.includes(CalendarSyncService.MARK)) continue;   // 不是本应用写的
-          const match = /subId=(\d+)/.exec(desc);
-          const subId: number = match !== null ? Number(match[1]) : -1;
-          const endTime: number = ev.endTime ?? 0;
-          const expired: boolean = endTime > 0 && endTime < todayStart;
-          const orphan: boolean = subId > 0 && !activeIds.includes(subId);
           const eventId: number = ev.id ?? 0;
-          if ((expired || orphan) && eventId > 0) dead.push(eventId);
+          if (eventId <= 0) continue;
+          const desc: string = ev.description ?? '';
+          const title: string = ev.title ?? '';
+          if (desc.includes(CalendarSyncService.MARK)) {
+            const match = /subId=(\d+)/.exec(desc);
+            const subId: number = match !== null ? Number(match[1]) : -1;
+            const endTime: number = ev.endTime ?? 0;
+            const expired: boolean = endTime > 0 && endTime < todayStart;
+            const orphan: boolean = subId > 0 && !activeIds.includes(subId);
+            if (expired || orphan) dead.push(eventId);
+          } else if (CalendarSyncService.isLegacyTitle(title)) {
+            // 旧版本（无标记）写进个人日历的日程：标题特征唯一，安全删除
+            dead.push(eventId);
+          }
         }
         if (dead.length > 0) {
           try { await cal.deleteEvents(dead); removed += dead.length; }
