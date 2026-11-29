@@ -131,6 +131,14 @@
     {
       "name": "glow_top",
       "value": "#733B2D7A"
+    },
+    {
+      "name": "glow_mid",
+      "value": "#0A0B16"
+    },
+    {
+      "name": "glow_end",
+      "value": "#00070A16"
     }
   ]
 }

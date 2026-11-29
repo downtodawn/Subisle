@@ -20,7 +20,7 @@ export struct GlassBackdrop {
           .radialGradient({
             center: ['50%', '0%'],
             radius: 620,
-            colors: [[$r('app.color.glow_top'), 0], ['#0A0B16', 0.45], ['#00070A16', 1]]
+            colors: [[$r('app.color.glow_top'), 0], [$r('app.color.glow_mid'), 0.45], [$r('app.color.glow_end'), 1]]
           })
       }
     }

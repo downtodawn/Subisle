@@ -216,7 +216,9 @@ export struct StatsPage {
   }
   private dailyAmount(day: number): number {
     if (day <= 0) return 0;
-    return this.aggDayMap.get(day) ?? 0;
+    const paid: number = this.aggDayMap.get(day) ?? 0;
+    if (paid > 0) return paid;
+    return this.aggPendingMap.get(day) ?? 0;   // 只有待扣款的日期也要显示金额
   }
 
   /** 一次性把「每日金额 / 分类金额 / 总额 / 排行」算好，供 UI 高频读取 */
@@ -280,6 +282,10 @@ export struct StatsPage {
     }
     this.aggPendingTotal = pendingTotal;
     total += pendingTotal;
+    // 日历格子金额要把「待扣款」也算进去（否则琥珀格显示 ¥0）
+    pendingByDay.forEach((value: number, day: number) => {
+      byDayOfMonth.set(day, (byDayOfMonth.get(day) ?? 0) + value);
+    });
     this.aggDayMap = byDayOfMonth;
     this.aggPaidMap = paidByDay;
     this.aggPendingMap = pendingByDay;
@@ -473,15 +479,15 @@ export struct StatsPage {
       GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop }).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       // 状态栏遮罩（同底色+光晕，无断层）
       Stack({ alignContent: Alignment.Top }) {
-        Column().width('100%').height(this.safeTop)
+        Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
           .backgroundColor(this.store.simpleMode ? '#000000' : $r('app.color.bg_grad_top'))
         if (!this.store.simpleMode) {
-          Column().width('100%').height(this.safeTop)
+          Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
             .radialGradient({ center: ['50%', '0%'], radius: 620,
-              colors: [[$r('app.color.glow_top'), 0], ['#0A0B16', 0.45], ['#00070A16', 1]] })
+              colors: [[$r('app.color.glow_top'), 0], [$r('app.color.glow_mid'), 0.45], [$r('app.color.glow_end'), 1]] })
         }
       }
-      .width('100%').height(this.safeTop)
+      .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
       .position({ x: 0, y: 0 })
       .zIndex(30)
       .hitTestBehavior(HitTestMode.None)
@@ -540,7 +546,7 @@ export struct StatsPage {
                     .border({ width: day > 0 ? 0.8 : 0, color: day > 0 ? this.cellBorder(day) : '#00000000' })
                     .border({ width: day === this.selectedDay ? 1.5 : 0, color: $r('app.color.accent') }).borderRadius(8)
                     .onClick(() => this.handleDayTap(day));
-                }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}`);
+                }, (day: number, col: number) => `${this.year}_${this.month}_${rowIndex}_${col}_${day}_${this.dailyAmount(day)}_${this.cellFg(day)}`);
               }.width('100%')
             }, (_day: number, row: number) => `week_${row}`)
           }.width('100%').padding(10).borderRadius(16).backgroundColor($r('app.color.card_solid'))

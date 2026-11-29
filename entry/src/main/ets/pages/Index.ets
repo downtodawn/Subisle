@@ -100,7 +100,7 @@ struct Index {
     this.sortOrder = value.sort;
     // P0-5：启动时把持久化的显示币种同步到全局状态，否则重启后总览卡会退回 CNY
     this.store.displayCurrency = value.displayCurrency;
-    this.store.simpleMode = value.simpleMode;
+    this.store.simpleMode = false;   // 调试用极简模式已停用（避免浅色下遮罩变黑）
   }
   private async setSort(next: SortOrder): Promise<void> {
     this.sortOrder = next;
@@ -238,15 +238,15 @@ struct Index {
     GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop })
     // 状态栏实体遮罩（画与页面顶完全相同的底色+光晕，避免色差横线）
     Stack({ alignContent: Alignment.Top }) {
-      Column().width('100%').height(this.safeTop)
+      Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
         .backgroundColor(this.store.simpleMode ? '#000000' : $r('app.color.bg_grad_top'))
       if (!this.store.simpleMode) {
-        Column().width('100%').height(this.safeTop)
+        Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
           .radialGradient({ center: ['50%', '0%'], radius: 620,
-            colors: [[$r('app.color.glow_top'), 0], ['#0A0B16', 0.45], ['#00070A16', 1]] })
+            colors: [[$r('app.color.glow_top'), 0], [$r('app.color.glow_mid'), 0.45], [$r('app.color.glow_end'), 1]] })
       }
     }
-    .width('100%').height(this.safeTop)
+    .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
     .position({ x: 0, y: 0 })
     .zIndex(30)
     .hitTestBehavior(HitTestMode.None)
