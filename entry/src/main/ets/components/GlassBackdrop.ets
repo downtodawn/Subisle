@@ -12,7 +12,8 @@ export struct GlassBackdrop {
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
-      Column().width('100%').height('100%').backgroundColor($r('app.color.bg_grad_top'))
+      Column().width('100%').height('100%')
+        .backgroundColor(this.simple ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
       if (!this.simple) {
         // 顶部紫蓝光晕：中心 #3B2D7A(45%)，向下 45% 屏幕高度渐隐到透明
         Column()

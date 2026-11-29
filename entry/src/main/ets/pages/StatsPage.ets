@@ -480,7 +480,7 @@ export struct StatsPage {
       // 状态栏遮罩（同底色+光晕，无断层）
       Stack({ alignContent: Alignment.Top }) {
         Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-          .backgroundColor(this.store.simpleMode ? '#000000' : $r('app.color.bg_grad_top'))
+          .backgroundColor(this.store.simpleMode ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
         if (!this.store.simpleMode) {
           Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
             .radialGradient({ center: ['50%', '0%'], radius: 620,

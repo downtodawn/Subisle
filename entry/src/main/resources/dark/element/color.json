@@ -139,6 +139,10 @@
     {
       "name": "glow_end",
       "value": "#00070A16"
+    },
+    {
+      "name": "simple_bg",
+      "value": "#000000"
     }
   ]
 }

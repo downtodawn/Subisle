@@ -100,7 +100,7 @@ struct Index {
     this.sortOrder = value.sort;
     // P0-5：启动时把持久化的显示币种同步到全局状态，否则重启后总览卡会退回 CNY
     this.store.displayCurrency = value.displayCurrency;
-    this.store.simpleMode = false;   // 调试用极简模式已停用（避免浅色下遮罩变黑）
+    this.store.simpleMode = value.simpleMode;
   }
   private async setSort(next: SortOrder): Promise<void> {
     this.sortOrder = next;
@@ -239,7 +239,7 @@ struct Index {
     // 状态栏实体遮罩（画与页面顶完全相同的底色+光晕，避免色差横线）
     Stack({ alignContent: Alignment.Top }) {
       Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-        .backgroundColor(this.store.simpleMode ? '#000000' : $r('app.color.bg_grad_top'))
+        .backgroundColor(this.store.simpleMode ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
       if (!this.store.simpleMode) {
         Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
           .radialGradient({ center: ['50%', '0%'], radius: 620,
@@ -256,10 +256,10 @@ struct Index {
         Column({ space: 14 }) {
           Row({ space: 10 }) {
             Text('我的订阅').fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1);
-            // 右上角「＋ 添加订阅」：与「自定义订阅」同款紫蓝渐变方块，按下轻微缩放
-            Text('＋').fontSize(22).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-              .textAlign(TextAlign.Center).includeFontPadding(false)
-              .width(40).height(40).borderRadius(13)
+            // 右上角「添加订阅」按钮：紫蓝渐变胶囊（不要加号、不要方角）
+            Text('添加订阅').fontSize(13).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+              .textAlign(TextAlign.Center).maxLines(1)
+              .height(34).padding({ left: 16, right: 16 }).borderRadius(17)
               .linearGradient({ angle: 120, colors: [['#6D5CE7', 0], ['#8B5CF6', 1]] })
               .shadow({ radius: 10, color: '#4D6D5CE7', offsetY: 4 })
               .scale({ x: this.plusPressed ? 0.92 : 1, y: this.plusPressed ? 0.92 : 1 })

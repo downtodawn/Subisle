@@ -231,7 +231,7 @@ export struct SettingsPage {
       // 状态栏遮罩（同底色+光晕，无断层）
       Stack({ alignContent: Alignment.Top }) {
         Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-          .backgroundColor(this.store.simpleMode ? '#000000' : $r('app.color.bg_grad_top'))
+          .backgroundColor(this.store.simpleMode ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
         if (!this.store.simpleMode) {
           Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
             .radialGradient({ center: ['50%', '0%'], radius: 620,
@@ -306,6 +306,19 @@ export struct SettingsPage {
       // ───── 分组三：外观与数据 ─────
       this.groupTitle('外观与数据')
       Column({ space: 10 }) {
+        Divider().color($r('app.color.bg_page'))
+        Row({ space: 10 }) {
+          Column({ space: 3 }) {
+            Text('极简模式').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('纯色底、关闭光晕').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Toggle({ type: ToggleType.Switch, isOn: this.store.simpleMode })
+            .onChange(async (value: boolean) => {
+              this.store.simpleMode = value;
+              if (this.manager === null) this.manager = await SettingsManager.create(this.context());
+              await this.manager.setSimpleMode(value);
+            })
+        }.width('100%')
         Divider().color($r('app.color.bg_page'))
         // 最近删除（垃圾桶）
         Row({ space: 10 }) {
