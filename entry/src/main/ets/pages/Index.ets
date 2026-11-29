@@ -4,6 +4,7 @@ import { display, window } from '@kit.ArkUI';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
+import { Billing } from '../domain/Billing';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { PaymentDao } from '../data/dao/PaymentDao';
 import { PaymentItem } from '../data/models/PaymentItem';
@@ -90,9 +91,22 @@ struct Index {
     const day = this.store.filterDay;
     if (day <= 0) { this.dayBillIds = []; this.pendingDayIds = []; return; }
     const rows: PaymentItem[] = await PaymentDao.getAll(this.context());
-    const dayRows = rows.filter((p: PaymentItem) => p.billingDay === day && p.undo === null);
-    this.dayBillIds = dayRows.map((p: PaymentItem) => p.subscriptionId);
-    this.pendingDayIds = dayRows.filter((p: PaymentItem) => p.pending).map((p: PaymentItem) => p.subscriptionId);
+    const dayRows = rows.filter((p: PaymentItem) => p.billingDay === day && p.undo === null && !p.pending);
+    const ids: number[] = dayRows.map((p: PaymentItem) => p.subscriptionId);
+    const pending: number[] = [];
+    // 未来日期：DB 里没有账单，按订阅周期推演，保证「统计格子有金额 → 首页能筛出对应订阅」
+    const todayEpoch: number = LocalDateLite.today().toEpochDay();
+    if (day > todayEpoch) {
+      const target: LocalDateLite = LocalDateLite.fromEpochDay(day);
+      for (const sub of this.store.activeSubs) {
+        if (!sub.autoRenew) continue;
+        if (Billing.occurrences(sub, target, target).length === 0) continue;
+        ids.push(sub.id);
+        pending.push(sub.id);
+      }
+    }
+    this.dayBillIds = ids;
+    this.pendingDayIds = pending;
   }
   private async loadSort(): Promise<void> {
     this.settings = await SettingsManager.create(this.context());
@@ -100,7 +114,7 @@ struct Index {
     this.sortOrder = value.sort;
     // P0-5：启动时把持久化的显示币种同步到全局状态，否则重启后总览卡会退回 CNY
     this.store.displayCurrency = value.displayCurrency;
-    this.store.simpleMode = value.simpleMode;
+    this.store.simpleMode = false;   // 极简模式已移除
   }
   private async setSort(next: SortOrder): Promise<void> {
     this.sortOrder = next;
@@ -149,6 +163,32 @@ struct Index {
   private openEdit(id: number): void { router.pushUrl({ url: 'pages/EditPage', params: { id: id } }); }
   /** 新增订阅：先进「选服务」页（搜索 → 分类 → 自定义 → 再填信息） */
   /** 底部导航单个 Tab：系统 SymbolGlyph 图标（选中实心/未选中线框）+ 11fp 文字 */
+  /** 排序菜单（自绘：实心背景，避免半透明菜单透出卡片文字） */
+  @Builder
+  sortMenu() {
+    Column({ space: 2 }) {
+      this.sortMenuItem('按扣款日最近', 'NEXT_DATE');
+      this.sortMenuItem('按金额从高到低', 'AMOUNT');
+      this.sortMenuItem('按名称', 'NAME');
+      this.sortMenuItem('自定义顺序（可上下移动）', 'MANUAL');
+    }
+    .width(200).padding(6)
+    .backgroundColor($r('app.color.card_solid'))
+    .borderRadius(14)
+    .border({ width: 0.8, color: $r('app.color.glass_stroke') })
+    .shadow({ radius: 16, color: $r('app.color.glass_shadow'), offsetY: 6 })
+  }
+
+  @Builder
+  sortMenuItem(label: string, value: SortOrder) {
+    Text(label).fontSize(14)
+      .fontColor(this.sortOrder === value ? $r('app.color.accent') : $r('app.color.text_primary'))
+      .width('100%').padding({ left: 12, right: 12, top: 10, bottom: 10 })
+      .backgroundColor(this.sortOrder === value ? $r('app.color.bg_page') : Color.Transparent)
+      .borderRadius(8).maxLines(1)
+      .onClick(() => { this.setSort(value); });
+  }
+
   @Builder
   navItem(label: string, iconLine: Resource, iconFill: Resource, index: number) {
     Column({ space: 3 }) {
@@ -237,16 +277,14 @@ struct Index {
     Stack({ alignContent: Alignment.Bottom }) {
     GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop })
     // 状态栏实体遮罩（画与页面顶完全相同的底色+光晕，避免色差横线）
-    Stack({ alignContent: Alignment.Top }) {
-      Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-        .backgroundColor(this.store.simpleMode ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
-      if (!this.store.simpleMode) {
-        Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-          .radialGradient({ center: ['50%', '0%'], radius: 620,
-            colors: [[$r('app.color.glow_top'), 0], [$r('app.color.glow_mid'), 0.45], [$r('app.color.glow_end'), 1]] })
-      }
-    }
+    Row()
     .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
+      colorMode: ThemeColorMode.SYSTEM,
+      adaptiveColor: AdaptiveColor.DEFAULT,
+      scale: 1.0
+    })
+    .backgroundColor($r('app.color.status_blur_tint'))
     .position({ x: 0, y: 0 })
     .zIndex(30)
     .hitTestBehavior(HitTestMode.None)
@@ -298,12 +336,7 @@ struct Index {
               .backgroundColor($r('app.color.bg_card')).borderRadius(18)
               .border({ width: 1, color: $r('app.color.bg_chip') })
               .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-              .bindMenu([
-                { value: '按扣款日最近', action: () => { this.setSort('NEXT_DATE'); } },
-                { value: '按金额从高到低', action: () => { this.setSort('AMOUNT'); } },
-                { value: '按名称', action: () => { this.setSort('NAME'); } },
-                { value: '自定义顺序（可上下移动）', action: () => { this.setSort('MANUAL'); } }
-              ]);
+              .bindMenu(this.sortMenu());
           }.width('100%').justifyContent(FlexAlign.Start)
           if (!this.store.loaded) {
             Text('正在加载订阅…').fontColor('#6B7280').maxLines(1);

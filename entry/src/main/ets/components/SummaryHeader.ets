@@ -134,7 +134,7 @@ export struct SummaryHeader {
       }.width('100%')
     }
     .width('100%').height(240).alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.SpaceBetween).padding(16)
-    .linearGradient({ angle: 135, colors: [['#A855F7', 0], ['#6366F1', 1]] })
+    .linearGradient({ angle: 135, colors: [[$r('app.color.summary_from'), 0], [$r('app.color.summary_to'), 1]] })
     .borderRadius(24).shadow({ radius: 20, color: '#4F46E5', offsetY: 8 })
     .bindContentCover(this.currencyOpen, this.currencyPicker(), {
       modalTransition: ModalTransition.DEFAULT,

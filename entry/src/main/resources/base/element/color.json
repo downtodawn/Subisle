@@ -143,6 +143,18 @@
     {
       "name": "simple_bg",
       "value": "#F5F6F8"
+    },
+    {
+      "name": "status_blur_tint",
+      "value": "#CCF5F6F8"
+    },
+    {
+      "name": "summary_from",
+      "value": "#A855F7"
+    },
+    {
+      "name": "summary_to",
+      "value": "#6366F1"
     }
   ]
 }

@@ -118,10 +118,13 @@ export struct SettingsPage {
       const table = await RatesManager.getInstance().refresh();
       this.rateUpdatedAt = table.updatedAt;
       this.status = '汇率已更新';
+      promptAction.showToast({ message: '汇率已更新' });
     } catch (e) {
       // P0-4：原来失败时没有任何可见反馈（用户以为按钮没反应），这里给出明确原因
       this.rateUpdatedAt = RatesManager.getInstance().updatedAt;
-      this.status = `汇率更新失败：${(e as Error).message ?? '网络不可用'}（当前显示内置参考汇率，不影响记账）`;
+      const reason: string = (e as Error).message ?? '网络不可用';
+      this.status = `汇率更新失败：${reason}（当前显示内置参考汇率，不影响记账）`;
+      promptAction.showToast({ message: reason.includes('超时') ? '汇率更新超时，请检查网络' : `汇率更新失败：${reason}` });
     } finally { this.rateLoading = false; }
   }
   /** P0-4：其余 5 种币种对人民币的参考汇率（1 外币 = X CNY，2 位小数） */
@@ -263,19 +266,17 @@ export struct SettingsPage {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop }).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       // 状态栏遮罩（同底色+光晕，无断层）
-      Stack({ alignContent: Alignment.Top }) {
-        Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-          .backgroundColor(this.store.simpleMode ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
-        if (!this.store.simpleMode) {
-          Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-            .radialGradient({ center: ['50%', '0%'], radius: 620,
-              colors: [[$r('app.color.glow_top'), 0], [$r('app.color.glow_mid'), 0.45], [$r('app.color.glow_end'), 1]] })
-        }
-      }
-      .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-      .position({ x: 0, y: 0 })
-      .zIndex(30)
-      .hitTestBehavior(HitTestMode.None)
+      Row()
+    .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
+      colorMode: ThemeColorMode.SYSTEM,
+      adaptiveColor: AdaptiveColor.DEFAULT,
+      scale: 1.0
+    })
+    .backgroundColor($r('app.color.status_blur_tint'))
+    .position({ x: 0, y: 0 })
+    .zIndex(30)
+    .hitTestBehavior(HitTestMode.None)
       Scroll() {
     Column({ space: 12 }) {
       Row() { Text('设置').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary')).layoutWeight(1).maxLines(1); }
@@ -322,15 +323,24 @@ export struct SettingsPage {
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.width('100%').onClick(() => router.pushUrl({ url: 'pages/ReminderBatchPage' }))
         Divider().color($r('app.color.bg_page'))
-        // 清理过期日历提醒：只删本应用专属日历里带标记的过期/孤立体日程
+        // 查看已同步的日历日程（只读）
         Row({ space: 10 }) {
           Column({ space: 3 }) {
-            Text('清理过期日历提醒').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text(this.calendarCleanupStatus.length > 0 ? this.calendarCleanupStatus : '查看本应用写入的提醒，可清理过期的（不动个人日程）')
-              .fontSize(11).fontColor(this.calendarCleanupStatus.length > 0 ? $r('app.color.accent') : $r('app.color.text_secondary')).maxLines(1)
+            Text('查看已同步日历日程').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text('列出 SubIsle 专属日历里写入的倒计时提醒').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.width('100%').onClick(() => { this.showCalendarReminders(); })
+        Divider().color($r('app.color.bg_page'))
+        // 清理过期：点击直接后台清理，完成后 Toast
+        Row({ space: 10 }) {
+          Column({ space: 3 }) {
+            Text('清理过期日历提醒').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
+            Text(this.calendarCleanupStatus.length > 0 ? this.calendarCleanupStatus : '静默删除过期的本应用提醒，不动个人日程')
+              .fontSize(11).fontColor(this.calendarCleanupStatus.length > 0 ? $r('app.color.accent') : $r('app.color.text_secondary')).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
+        }.width('100%').onClick(() => { this.cleanupCalendar(); })
         Divider().color($r('app.color.bg_page'))
         Row({ space: 8 }) {
           Column({ space: 3 }) {
@@ -350,19 +360,6 @@ export struct SettingsPage {
       // ───── 分组三：外观与数据 ─────
       this.groupTitle('外观与数据')
       Column({ space: 10 }) {
-        Divider().color($r('app.color.bg_page'))
-        Row({ space: 10 }) {
-          Column({ space: 3 }) {
-            Text('极简模式').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text('纯色底、关闭光晕').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
-          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Toggle({ type: ToggleType.Switch, isOn: this.store.simpleMode })
-            .onChange(async (value: boolean) => {
-              this.store.simpleMode = value;
-              if (this.manager === null) this.manager = await SettingsManager.create(this.context());
-              await this.manager.setSimpleMode(value);
-            })
-        }.width('100%')
         Divider().color($r('app.color.bg_page'))
         // 最近删除（垃圾桶）
         Row({ space: 10 }) {
@@ -391,7 +388,7 @@ export struct SettingsPage {
             title: '清空所有订阅数据',
             message: '此操作会删除全部订阅，且不可恢复。建议先导出 JSON 备份。',
             autoCancel: true,
-            primaryButton: { value: '取消', action: () => {} },
+            primaryButton: { value: '取消', fontColor: $r('app.color.text_secondary'), action: () => {} },
             secondaryButton: { value: '确认清空', fontColor: '#DC2626', action: () => { this.clearData(); } }
           });
         })

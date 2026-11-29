@@ -166,6 +166,14 @@ export struct StatsPage {
   private activeSubs(): SubscriptionItem[] { return this.store.subs.filter((s: SubscriptionItem) => s.active && s.deletedAt === 0); }
   private monthStart(): LocalDateLite { return new LocalDateLite(this.year, this.month, 1); }
   private monthEnd(): LocalDateLite { return new LocalDateLite(this.year, this.month, LocalDateLite.daysInMonth(this.year, this.month)); }
+  /** 当前查看的是否为未来月份（决定环形中心标题） */
+  private isFutureMonth(): boolean {
+    const today = LocalDateLite.today();
+    if (this.year > today.year) return true;
+    if (this.year < today.year) return false;
+    return this.month > today.month;
+  }
+
   private monthTitle(): string { return this.viewMode === '年' ? `${this.year}年` : `${this.year}年${this.month}月`; }
   private shiftMonth(step: number): void {
     if (this.viewMode === '年') { this.year += step; return; }
@@ -274,6 +282,7 @@ export struct StatsPage {
           const value: number = rates.convert(Billing.amountOn(sub, day), sub.currency, 'CNY');
           if (value <= 0) continue;
           pendingTotal += value;
+          catMap.set(sub.category, (catMap.get(sub.category) ?? 0) + value);   // 分类占比也要含待扣款
           if (this.viewMode === '月' && day.year === this.year && day.month === this.month) {
             pendingByDay.set(day.day, (pendingByDay.get(day.day) ?? 0) + value);
           }
@@ -325,7 +334,20 @@ export struct StatsPage {
     const date = new LocalDateLite(this.year, this.month, this.selectedDay);
     const lines: string[] = [];
     const rates = statsRates();
-    this.billsOn(date).forEach((payment: PaymentItem) => {
+    const todayEpoch: number = LocalDateLite.today().toEpochDay();
+    // 未来日期：DB 里没有账单，按订阅周期推演出「待扣款」行（与日历格子同源）
+    if (date.toEpochDay() > todayEpoch) {
+      for (const sub of this.activeSubs()) {
+        if (!sub.autoRenew) continue;
+        const occurrences: LocalDateLite[] = Billing.occurrences(sub, date, date);
+        if (occurrences.length === 0) continue;
+        const amount: number = Billing.amountOn(sub, date);
+        if (amount <= 0) continue;
+        lines.push(`${sub.name}｜${formatAmount(amount, sub.currency)}｜待扣款`);
+      }
+      return lines;
+    }
+    this.billsOn(date).filter((p: PaymentItem) => !p.pending).forEach((payment: PaymentItem) => {
       const sub = this.subForPayment(payment);
       const name = sub === undefined ? '订阅' : sub.name;
       const status = payment.pending ? '待扣款' : '已扣款';
@@ -385,18 +407,6 @@ export struct StatsPage {
       angle = to;
     });
     this.slices = built;
-    // ≥12% 的扇区内写金额（白字加粗），<12% 不放文字避免重叠
-    this.categoryCanvas.textAlign = 'center';
-    this.categoryCanvas.textBaseline = 'middle';
-    built.forEach((s: Slice) => {
-      if (s.ratio < 0.12) return;
-      const mid = (s.from + s.to) / 2;
-      const x = w / 2 + Math.cos(mid) * midR;
-      const y = cy + Math.sin(mid) * midR;
-      this.categoryCanvas.fillStyle = '#FFFFFF';
-      this.categoryCanvas.font = 'bold 40px sans-serif';
-      this.categoryCanvas.fillText(this.money(s.value), x, y);
-    });
     this.drawCenter(w, cy);
   }
 
@@ -432,7 +442,8 @@ export struct StatsPage {
     }
     this.categoryCanvas.fillStyle = this.themeColor(false);
     this.categoryCanvas.font = '33px sans-serif';
-    this.categoryCanvas.fillText(this.viewMode === '年' ? '本年支出' : '本月支出', w / 2, cy - 22);
+    const centerLabel: string = this.viewMode === '年' ? '本年支出' : (this.isFutureMonth() ? '预计支出' : '本月支出');
+    this.categoryCanvas.fillText(centerLabel, w / 2, cy - 22);
     this.categoryCanvas.fillStyle = this.themeColor(true);
     this.categoryCanvas.font = 'bold 69px sans-serif';
     this.categoryCanvas.fillText(this.money(this.categoryTotal()), w / 2, cy + 14);
@@ -478,19 +489,17 @@ export struct StatsPage {
     Stack({ alignContent: Alignment.TopStart }) {
       GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop }).expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       // 状态栏遮罩（同底色+光晕，无断层）
-      Stack({ alignContent: Alignment.Top }) {
-        Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-          .backgroundColor(this.store.simpleMode ? $r('app.color.simple_bg') : $r('app.color.bg_grad_top'))
-        if (!this.store.simpleMode) {
-          Column().width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-            .radialGradient({ center: ['50%', '0%'], radius: 620,
-              colors: [[$r('app.color.glow_top'), 0], [$r('app.color.glow_mid'), 0.45], [$r('app.color.glow_end'), 1]] })
-        }
-      }
-      .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-      .position({ x: 0, y: 0 })
-      .zIndex(30)
-      .hitTestBehavior(HitTestMode.None)
+      Row()
+    .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
+      colorMode: ThemeColorMode.SYSTEM,
+      adaptiveColor: AdaptiveColor.DEFAULT,
+      scale: 1.0
+    })
+    .backgroundColor($r('app.color.status_blur_tint'))
+    .position({ x: 0, y: 0 })
+    .zIndex(30)
+    .hitTestBehavior(HitTestMode.None)
       Scroll() {
       Column({ space: 12 }) {
         // 顶部：月份切换（年视图已移除）

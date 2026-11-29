@@ -22,19 +22,19 @@
     },
     {
       "name": "accent",
-      "value": "#818CF8"
+      "value": "#6168E8"
     },
     {
       "name": "text_on_accent",
-      "value": "#0D0D0F"
+      "value": "#FFFFFF"
     },
     {
       "name": "accent_info",
-      "value": "#60A5FA"
+      "value": "#4A55C4"
     },
     {
       "name": "accent_danger",
-      "value": "#F87171"
+      "value": "#A83B3B"
     },
     {
       "name": "danger_bg",
@@ -143,6 +143,18 @@
     {
       "name": "simple_bg",
       "value": "#000000"
+    },
+    {
+      "name": "status_blur_tint",
+      "value": "#CC07080F"
+    },
+    {
+      "name": "summary_from",
+      "value": "#4C3B9E"
+    },
+    {
+      "name": "summary_to",
+      "value": "#3B3A8C"
     }
   ]
 }
