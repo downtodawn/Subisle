@@ -9,6 +9,7 @@
 [![Platform](https://img.shields.io/badge/platform-HarmonyOS%20%7C%20API%2026-3b82f6)](https://developer.huawei.com/consumer/cn/)
 [![Language](https://img.shields.io/badge/language-ArkTS-7c3aed)](https://developer.huawei.com/consumer/cn/arkts)
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/downtodawn/Subisle?color=7c3aed&label=release)](https://github.com/downtodawn/Subisle/releases/latest)
 
 [功能](#功能) · [截图](#截图) · [技术栈](#技术栈) · [快速开始](#快速开始) · [项目结构](#项目结构)
 
