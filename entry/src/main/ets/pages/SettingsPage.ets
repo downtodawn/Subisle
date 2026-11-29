@@ -201,6 +201,22 @@ export struct SettingsPage {
       }
     } catch (_e) { this.status = '导入失败：文件格式不受支持或已损坏'; }
   }
+  /** 先列出专属日历里的提醒，再给「清理过期」入口 */
+  private async showCalendarReminders(): Promise<void> {
+    const lines: string[] = await CalendarSyncService.listMine(this.context());
+    let message: string = '暂无本应用写入的日历提醒';
+    if (lines.length > 0) {
+      const head: string[] = lines.slice(0, 8);
+      message = `共 ${lines.length} 条：\n` + head.join('\n') + (lines.length > 8 ? `\n…另外 ${lines.length - 8} 条` : '');
+    }
+    AlertDialog.show({
+      title: 'SubIsle 日历提醒',
+      message: message,
+      primaryButton: { value: '关闭', action: () => {} },
+      secondaryButton: { value: '清理过期', fontColor: '#DC2626', action: () => { this.cleanupCalendar(); } }
+    });
+  }
+
   /** 清理本应用专属日历中过期的倒计时日程 */
   private async cleanupCalendar(): Promise<void> {
     try {
@@ -310,18 +326,11 @@ export struct SettingsPage {
         Row({ space: 10 }) {
           Column({ space: 3 }) {
             Text('清理过期日历提醒').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text(this.calendarCleanupStatus.length > 0 ? this.calendarCleanupStatus : '删除本应用写入的过期倒计时日程，不影响个人日程')
+            Text(this.calendarCleanupStatus.length > 0 ? this.calendarCleanupStatus : '查看本应用写入的提醒，可清理过期的（不动个人日程）')
               .fontSize(11).fontColor(this.calendarCleanupStatus.length > 0 ? $r('app.color.accent') : $r('app.color.text_secondary')).maxLines(1)
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
-        }.width('100%').onClick(() => {
-          AlertDialog.show({
-            title: '清理过期日历提醒',
-            message: '将清理今天之前由本应用写入的过期日历提醒，不影响您的个人日程。',
-            primaryButton: { value: '取消', action: () => {} },
-            secondaryButton: { value: '清理', fontColor: '#DC2626', action: () => { this.cleanupCalendar(); } }
-          });
-        })
+        }.width('100%').onClick(() => { this.showCalendarReminders(); })
         Divider().color($r('app.color.bg_page'))
         Row({ space: 8 }) {
           Column({ space: 3 }) {

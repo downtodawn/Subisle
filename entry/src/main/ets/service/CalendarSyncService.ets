@@ -65,6 +65,35 @@ export class CalendarSyncService {
   }
 
   /** 检查并申请日历权限，然后缓存默认日历。 */
+  /** 列出本应用专属日历里的提醒（只读，用于设置页「查看」） */
+  static async listMine(context: common.UIAbilityContext): Promise<string[]> {
+    if (!await CalendarSyncService.ensureReady(context)) return [];
+    const lines: string[] = [];
+    try {
+      const manager = calendarManager.getCalendarManager(context);
+      const calendars: calendarManager.Calendar[] = await manager.getAllCalendars();
+      const horizon: number = Date.now() + 400 * 24 * 60 * 60 * 1000;
+      for (const cal of calendars) {
+        const account = cal.getAccount();
+        if (account === undefined || account.name !== CalendarSyncService.ACCOUNT_NAME) continue;
+        const events: calendarManager.Event[] = await cal.getEvents(
+          calendarManager.EventFilter.filterByTime(0, horizon),
+          ['title', 'startTime', 'description'] as (keyof calendarManager.Event)[]);
+        events.sort((a: calendarManager.Event, b: calendarManager.Event) => (a.startTime ?? 0) - (b.startTime ?? 0));
+        for (const ev of events) {
+          const start: number = ev.startTime ?? 0;
+          if (start <= 0) continue;
+          const d: Date = new Date(start);
+          const date = `${d.getMonth() + 1}月${d.getDate()}日`;
+          lines.push(`${date}  ${ev.title ?? ''}`);
+        }
+      }
+    } catch (error) {
+      console.error('读取专属日历提醒失败:', JSON.stringify(error));
+    }
+    return lines;
+  }
+
   /** 旧版本写入的日程标题特征（用于一次性清理，避免误删个人日程） */
   private static isLegacyTitle(title: string): boolean {
     if (title.length === 0) return false;
@@ -127,9 +156,6 @@ export class CalendarSyncService {
             const expired: boolean = endTime > 0 && endTime < todayStart;
             const orphan: boolean = subId > 0 && !activeIds.includes(subId);
             if (expired || orphan) dead.push(eventId);
-          } else if (CalendarSyncService.isLegacyTitle(title)) {
-            // 旧版本（无标记）写进个人日历的日程：标题特征唯一，安全删除
-            dead.push(eventId);
           }
         }
         if (dead.length > 0) {
