@@ -213,7 +213,7 @@ export struct SettingsPage {
       message = `共 ${lines.length} 条：\n` + head.join('\n') + (lines.length > 8 ? `\n…另外 ${lines.length - 8} 条` : '');
     }
     AlertDialog.show({
-      title: 'SubIsle 日历提醒',
+      title: 'Subisle 日历提醒',
       message: message,
       primaryButton: { value: '关闭', action: () => {} },
       secondaryButton: { value: '清理过期', fontColor: '#DC2626', action: () => { this.cleanupCalendar(); } }
@@ -327,7 +327,7 @@ export struct SettingsPage {
         Row({ space: 10 }) {
           Column({ space: 3 }) {
             Text('查看已同步日历日程').fontSize(14).fontColor($r('app.color.text_primary')).maxLines(1)
-            Text('列出 SubIsle 专属日历里写入的倒计时提醒').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
+            Text('列出 Subisle 专属日历里写入的倒计时提醒').fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(1)
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(16).fontColor($r('app.color.text_secondary')).maxLines(1)
         }.width('100%').onClick(() => { this.showCalendarReminders(); })

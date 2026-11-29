@@ -1742,3 +1742,10 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 - 图标用用户提供的图：`background.png`(1024 居中裁剪)、`startIcon.png`(512)，`foreground.png` 透明（entry + AppScope 两处）
 - 日历显示名改为 `Subisle 订阅提醒`（注意：已存在的日历账户 displayName 不会自动改名，需要用户在华为日历里手动改，或删掉重建）
 - 真机：桌面图标已是新图、名称显示 **Subisle** ✅
+
+## 2026-11-29 23:35 日历账户迁移：删旧日历 + 用新名字重建 + 重写全部日程
+- `ownCalendar()`：发现账户名 `SubIsleReminders` 但 displayName ≠ `Subisle 订阅提醒` → `deleteCalendar()` 删掉 →
+  重新 `createCalendar()`（新名字、紫色）→ 置 `needRebuild` 标记
+- `ensureReady()` 之后执行 `rebuildAll()`：遍历所有 `syncToCalendar` 的订阅，清空 calendarEventId 后重新 `addBillEvent()` 并写回数据库
+- 真机验证：点「查看已同步日历日程」触发迁移 → 华为日历「应用日程」里已显示 **Subisle 订阅提醒**，弹窗列出重建后的 6 条日程（2 订阅 × 3 天）✅
+- 顺带把 UI 里残留的 `SubIsle` 文案统一成 `Subisle`（弹窗标题、入口说明）

@@ -1,7 +1,7 @@
 import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { calendarManager } from '@kit.CalendarKit';
 import { BusinessError } from '@kit.BasicServicesKit';
-import { SubscriptionItem } from '../data/dao/SubscriptionDao';
+import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
 
 /** 管理订阅账单在系统默认日历中的事件。 */
@@ -12,7 +12,9 @@ export class CalendarSyncService {
   private static readonly DISPLAY_NAME: string = 'Subisle 订阅提醒';
   private static readonly CAL_COLOR: string = '#6D28D9';
   /** 写进日程 description 的归属标记，清理时据此只删自己的 */
-  static readonly MARK: string = 'SubIsle:';;
+  static readonly MARK: string = 'SubIsle:';
+  /** 旧日历（显示名不对）被删除后，需要重建全部日程 */
+  private static needRebuild: boolean = false;
 
   /** 诊断日历同步的每一步，返回详细日志。 */
   static async diagnose(context: common.UIAbilityContext): Promise<string[]> {
@@ -107,7 +109,19 @@ export class CalendarSyncService {
       const all: calendarManager.Calendar[] = await manager.getAllCalendars();
       for (const cal of all) {
         const account = cal.getAccount();
-        if (account !== undefined && account.name === CalendarSyncService.ACCOUNT_NAME) return cal;
+        if (account === undefined || account.name !== CalendarSyncService.ACCOUNT_NAME) continue;
+        const display: string = account.displayName ?? '';
+        if (display === CalendarSyncService.DISPLAY_NAME) return cal;
+        // 旧日历（显示名还是旧的）→ 删除后用新名字重建，日程稍后统一重建
+        console.info(`[Subisle] 迁移日历：${display} → ${CalendarSyncService.DISPLAY_NAME}`);
+        try {
+          await manager.deleteCalendar(cal);
+          CalendarSyncService.needRebuild = true;
+        } catch (deleteError) {
+          console.error('删除旧日历失败，先沿用:', JSON.stringify(deleteError));
+          return cal;
+        }
+        break;
       }
       const created: calendarManager.Calendar = await manager.createCalendar({
         name: CalendarSyncService.ACCOUNT_NAME,
@@ -168,6 +182,24 @@ export class CalendarSyncService {
     return removed;
   }
 
+  /** 日历重建后，把所有订阅的倒计时日程重新写一遍 */
+  private static async rebuildAll(context: common.UIAbilityContext): Promise<void> {
+    try {
+      const subs: SubscriptionItem[] = await SubscriptionDao.getAll(context);
+      let rebuilt: number = 0;
+      for (const item of subs) {
+        if (!item.syncToCalendar || item.active === false) continue;
+        item.calendarEventId = '';
+        try {
+          item.calendarEventId = await CalendarSyncService.addBillEvent(context, item);
+          await SubscriptionDao.update(context, item);
+          rebuilt++;
+        } catch (error) { console.error('重建日程失败:', item.name, JSON.stringify(error)); }
+      }
+      console.info(`[Subisle] 日历迁移完成，重建 ${rebuilt} 条订阅的日程`);
+    } catch (error) { console.error('重建全部日程失败:', JSON.stringify(error)); }
+  }
+
   static async ensureReady(context: common.UIAbilityContext): Promise<boolean> {
     try {
       const access = abilityAccessCtrl.createAtManager();
@@ -182,6 +214,10 @@ export class CalendarSyncService {
       }
       const manager = calendarManager.getCalendarManager(context);
       CalendarSyncService.handle = await CalendarSyncService.ownCalendar(context, manager);
+      if (CalendarSyncService.needRebuild && CalendarSyncService.handle !== null) {
+        CalendarSyncService.needRebuild = false;
+        await CalendarSyncService.rebuildAll(context);
+      }
       return CalendarSyncService.handle !== null;
     } catch (error) {
       console.error('初始化系统日历失败:', JSON.stringify(error));
