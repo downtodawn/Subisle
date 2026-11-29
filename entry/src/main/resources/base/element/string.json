@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "SubIsle 订阅账单"
+      "value": "Subisle 订阅账单"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "SubIsle 主界面"
+      "value": "Subisle 主界面"
     },
     {
       "name": "EntryAbility_label",
-      "value": "SubIsle"
+      "value": "Subisle"
     },
     {
       "name": "reason_read_calendar",

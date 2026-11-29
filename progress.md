@@ -1736,3 +1736,9 @@ commits: 65ec7cb, 8cd932e, 4730d51, ae668a2, fb10f31, 2b9661c
 7. **深色细节**：`text_on_accent` 改白、accent/accent_info/accent_danger 压深（深靛蓝/暗红）；
    汇总卡渐变改主题资源 `summary_from/summary_to`（深色暗夜紫）；清空数据弹窗「取消」用主题次要色；
    排序菜单改自绘实心卡片（不再透字）
+
+## 2026-11-29 23:20 应用名改 Subisle（小写 i）+ 用户提供的新图标
+- `app_name`/`EntryAbility_label` = **Subisle**；`module_desc` = Subisle 订阅账单
+- 图标用用户提供的图：`background.png`(1024 居中裁剪)、`startIcon.png`(512)，`foreground.png` 透明（entry + AppScope 两处）
+- 日历显示名改为 `Subisle 订阅提醒`（注意：已存在的日历账户 displayName 不会自动改名，需要用户在华为日历里手动改，或删掉重建）
+- 真机：桌面图标已是新图、名称显示 **Subisle** ✅

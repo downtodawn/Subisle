@@ -9,7 +9,7 @@ export class CalendarSyncService {
   private static handle: calendarManager.Calendar | null = null;
   /** 本应用专属日历账户（与个人日程彻底隔离） */
   private static readonly ACCOUNT_NAME: string = 'SubIsleReminders';
-  private static readonly DISPLAY_NAME: string = 'SubIsle 订阅提醒';
+  private static readonly DISPLAY_NAME: string = 'Subisle 订阅提醒';
   private static readonly CAL_COLOR: string = '#6D28D9';
   /** 写进日程 description 的归属标记，清理时据此只删自己的 */
   static readonly MARK: string = 'SubIsle:';;
