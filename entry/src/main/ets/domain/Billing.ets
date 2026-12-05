@@ -95,6 +95,9 @@ export class Billing {
     return `${days} 天后`;
   }
   static cycleText(sub: SubscriptionItem): string {
+    // 季付 / 半年付：按 3、6 个月显示定制文案
+    if (sub.cycleUnit === 'MONTH' && sub.cycleCount === 3) return '每季';
+    if (sub.cycleUnit === 'MONTH' && sub.cycleCount === 6) return '每半年';
     const labels: Record<CycleUnit, string> = { 'DAY': '天', 'WEEK': '周', 'MONTH': '月', 'YEAR': '年' };
     return sub.cycleCount === 1 ? `每${labels[sub.cycleUnit]}` : `每${sub.cycleCount}${labels[sub.cycleUnit]}`;
   }

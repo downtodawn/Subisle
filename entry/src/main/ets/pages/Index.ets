@@ -4,6 +4,7 @@ import { display, window } from '@kit.ArkUI';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { Scheduler } from '../service/Scheduler';
 import { AppStore } from '../state/AppStore';
+import { RatesManager } from '../data/RatesManager';
 import { Billing } from '../domain/Billing';
 import { SubscriptionDao, SubscriptionItem } from '../data/dao/SubscriptionDao';
 import { PaymentDao } from '../data/dao/PaymentDao';
@@ -25,7 +26,7 @@ interface CategoryRouteParams {
 @Entry
 @ComponentV2
 struct Index {
-  private store: AppStore = AppStore.getInstance();
+  @Local store: AppStore = AppStore.getInstance();
   @Local period: SummaryPeriod = 'MONTH';
   @Local sortOrder: SortOrder = 'NEXT_DATE';
   @Local categoryFilter: string = '';
@@ -33,6 +34,10 @@ struct Index {
   @Local pendingDayIds: number[] = [];
   /** 底部导航滑块位置（vp）：拖动跟手、松手吸附 */
   @Local navIndicatorX: number = 0;
+  @Local tabX: number = 0;
+  @Local tabOpacity: number = 1;
+  private tabGen: number = 0;
+  private tabTimer: number = -1;
   @Local navDragging: boolean = false;
   /** 屏幕宽（vp）与胶囊宽度（固定 3 等分、水平居中） */
   @Local safeTop: number = 0;
@@ -146,7 +151,12 @@ struct Index {
     const result = [...items];
     result.sort((a: SubscriptionItem, b: SubscriptionItem) => {
       if (this.sortOrder === 'MANUAL') return a.sortIndex - b.sortIndex;
-      if (this.sortOrder === 'AMOUNT') return b.amount - a.amount;
+      if (this.sortOrder === 'AMOUNT') {
+        const rates = RatesManager.getInstance().current;
+        const av: number = rates.convert(a.amount, a.currency, 'CNY');
+        const bv: number = rates.convert(b.amount, b.currency, 'CNY');
+        return bv - av;
+      }
       if (this.sortOrder === 'NAME') return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
       return a.nextBillingDay - b.nextBillingDay;
     });
@@ -211,6 +221,11 @@ struct Index {
   @Monitor('store.navTab')
   onNavTabChanged(): void {
     // 页面索引变了（点按 / 内容区左右滑动 / 其他页面调用）→ 底部导航与 Tabs 都跟上
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
+        win.setWindowSystemBarProperties({ statusBarColor: '#EBE1FA', statusBarContentColor: '#000000' });
+      }).catch(() => {});
+    } catch (error) { /* 忽略 */ }
     this.capsuleW = this.calcCapsuleW();
     this.navIndicatorX = this.store.navTab * this.tabW;
     try { this.tabsController.changeIndex(this.store.navTab); } catch (error) { /* 控制器未就绪时忽略 */ }
@@ -222,12 +237,33 @@ struct Index {
   }
 
   private applyTab(index: number): void {
+    this.switchTabAnimated(index);
     this.store.navTab = index;
-    this.tabsController.changeIndex(index);
+    try { this.tabsController.changeIndex(index); } catch (error) { /* 忽略 */ }
     animateTo({ duration: 220, curve: Curve.EaseOut }, () => {
       this.glowOn = false;
     });
   }
+
+
+  /** 主 Tab 切换：克制微距平推 + 淡入淡出（固定底部导航） */
+  private switchTabAnimated(index: number): void {
+    if (index === this.store.navTab) return;
+    this.tabGen++;
+    if (this.tabTimer >= 0) { clearTimeout(this.tabTimer); this.tabTimer = -1; }
+    const dir: number = index > this.store.navTab ? 1 : -1;
+    // 立即切页，保证点击 100% 生效；再做一次克制滑入
+    this.store.navTab = index;
+    try { this.tabsController.changeIndex(index); } catch (error) { /* 忽略 */ }
+    this.tabX = 18 * dir;
+    this.tabOpacity = 0.35;
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.EaseOut }, () => {
+      this.tabX = 0;
+      this.tabOpacity = 1;
+    });
+    this.tabTimer = -1;
+  }
+
 
   private openPicker(): void { router.pushUrl({ url: 'pages/PresetPickerPage' }); }
   private async deleteItem(id: number): Promise<void> {
@@ -272,19 +308,18 @@ struct Index {
     await this.settings.setCurrency(value);
   }
   private openTab(url: string): void { router.pushUrl({ url: url }); }
-  private switchTab(index: number): void { this.store.navTab = index; this.tabsController.changeIndex(index); }
+  /** 主内容区微距平推（底部导航独立，不参与动画） */
+
+
+  private switchTab(index: number): void { this.store.navTab = index; try { this.tabsController.changeIndex(index); } catch (error) { /* 忽略 */ } }
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
     GlassBackdrop({ simple: this.store.simpleMode, topInset: this.safeTop })
     // 状态栏实体遮罩（画与页面顶完全相同的底色+光晕，避免色差横线）
     Row()
     .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
-      colorMode: ThemeColorMode.SYSTEM,
-      adaptiveColor: AdaptiveColor.DEFAULT,
-      scale: 1.0
-    })
-    .backgroundColor($r('app.color.status_blur_tint'))
+    
+    .backgroundColor(Color.Transparent)
     .position({ x: 0, y: 0 })
     .zIndex(30)
     .hitTestBehavior(HitTestMode.None)
@@ -354,7 +389,7 @@ struct Index {
                 onConfirmPaid: (id: number) => { this.confirmPaid(id); },
                 onMoveUp: (id: number) => { this.moveItem(id, -1); },
                 onMoveDown: (id: number) => { this.moveItem(id, 1); } });
-            }, (item: SubscriptionItem) => `${item.id}_${item.iconValue}_${this.store.filterDay}_${item.nextBillingDay}_${this.pendingDayIds.includes(item.id)}`);
+            }, (item: SubscriptionItem) => `${item.id}_${item.iconValue}_${this.store.filterDay}_${item.nextBillingDay}_${item.cycleCount}_${item.cycleUnit}_${item.amount}_${item.currency}_${this.pendingDayIds.includes(item.id)}`);
           }
         }.width('100%').constraintSize({ maxWidth: 1000 }).margin({ left: 'auto', right: 'auto' }).padding({ top: 50, left: 18, right: 18, bottom: 96 });
       }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.TopStart)
@@ -364,7 +399,7 @@ struct Index {
       } else {
         SettingsPage()
       }
-    }.width('100%').height('100%')
+    }.translate({ x: this.tabX }).opacity(this.tabOpacity).width('100%').height('100%')
       // 底部毛玻璃胶囊：收窄为「悬浮岛」（240~256vp），内部仅系统 SymbolGlyph 图标 + 文字 + 跟手光晕
       Stack({ alignContent: Alignment.Start }) {
         // 跟手光晕（羽化半径约 60vp，松手 220ms 熄灭）
@@ -384,7 +419,8 @@ struct Index {
         }
         .width(this.capsuleW - 24)
         .onTouch((event: TouchEvent) => {
-          const touch = event.touches[0];
+          // 抬起时 touches 为空，必须回退 changedTouches，否则松手不切页
+          const touch = event.touches.length > 0 ? event.touches[0] : event.changedTouches[0];
           if (touch === undefined) return;
           if (event.type === TouchType.Down || event.type === TouchType.Move) {
             this.glowX = touch.x + 12;

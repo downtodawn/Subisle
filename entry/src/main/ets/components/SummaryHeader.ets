@@ -22,9 +22,15 @@ export struct SummaryHeader {
   }
   private total(): number {
     const rates = this.rates();
-    return this.items.reduce((sum: number, item: SubscriptionItem) => sum + rates.convert(Billing.periodCost(item, this.period), item.currency, this.currency), 0);
+    return this.items.reduce((sum: number, item: SubscriptionItem) => sum + this.convertToBase(Billing.periodCost(item, this.period), item.currency), 0);
   }
-  private monthly(item: SubscriptionItem): number { return this.rates().convert(Billing.periodCost(item, 'MONTH'), item.currency, 'CNY'); }
+  /** 统一折算到当前主币种（设置页汇率） */
+  private convertToBase(amount: number, currency: string): number {
+    return this.rates().convert(amount, currency, this.currency);
+  }
+  private monthly(item: SubscriptionItem): number {
+    return this.convertToBase(Billing.periodCost(item, 'MONTH'), item.currency);
+  }
   private ranked(): SubscriptionItem[] {
     const rows = [...this.items]; rows.sort((a: SubscriptionItem, b: SubscriptionItem) => this.monthly(b) - this.monthly(a)); return rows.slice(0, 3);
   }
@@ -53,6 +59,26 @@ export struct SummaryHeader {
   }
 
   private color(item: SubscriptionItem): string { return `#${(item.color >>> 0).toString(16).slice(-6)}`; }
+
+  /** 紫底专属高对比色板（按占比从高到低依次分配） */
+  private static readonly BAR_PALETTE: string[] = ['#FFFFFF', '#34D399', '#FBBF24', '#F472B6'];
+
+  /** 全量订阅按折算后月均金额降序（进度条与图例共用同一数组） */
+  private rankedAll(): SubscriptionItem[] {
+    const rows = [...this.items];
+    rows.sort((a: SubscriptionItem, b: SubscriptionItem) => this.monthly(b) - this.monthly(a));
+    return rows;
+  }
+
+  /** 最多展示前 3 项，其余合并为「其他」 */
+  private validItems(): SubscriptionItem[] { return this.rankedAll().filter((item: SubscriptionItem) => this.monthly(item) > 0); }
+  private topItems(): SubscriptionItem[] { return this.validItems().slice(0, 3); }
+  private hasOthers(): boolean { return this.validItems().length > 3 && this.othersPercent() > 0; }
+  private topPercent(index: number): number { return this.roundedPercents()[index]; }
+  private othersPercent(): number {
+    return Math.max(0, 100 - this.topItems().reduce((sum: number, _i: SubscriptionItem, index: number) => sum + this.topPercent(index), 0));
+  }
+  private barColor(index: number): string { return SummaryHeader.BAR_PALETTE[index % 4]; }
   private future30(): number {
     // 左开右闭 (今天, 今天+30]：只算明天起的待扣款，避免把今天已扣的月付再算一遍
     const today = LocalDateLite.today(); const from = today.plusDays(1); const end = today.plusDays(30); const rates = this.rates();
@@ -90,27 +116,32 @@ export struct SummaryHeader {
             .onClick(() => this.onPeriodChange(key as SummaryPeriod));
         }, (key: string) => key);
       }.width('100%').padding(3).backgroundColor('#2B164A').opacity(0.7).borderRadius(20)
-      Row({ space: 3 }) {
-        ForEach(this.items, (item: SubscriptionItem) => {
-          Column().layoutWeight(this.monthly(item)).height(8).borderRadius(4).backgroundColor(this.color(item));
-        }, (item: SubscriptionItem) => `${item.id}_${item.currency}_${item.amount}_${item.cycleCount}_${item.cycleUnit}`);
-      }.width('100%').height(8).backgroundColor('#FFFFFF').opacity(0.18).borderRadius(4)
-      // 两列换行：订阅多了也不会把后面的挤成 0 宽（原来 4 条时最后一条看不见）
-      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-        ForEach(this.ranked(), (item: SubscriptionItem, index: number) => {
-          Row({ space: 3 }) {
-            Text('●').fontSize(9).fontColor(this.color(item)).maxLines(1);
-            Text(item.name).fontSize(10).fontColor('#FFFFFF').maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
-            Text(`${this.roundedPercents()[index]}%`).fontSize(10).fontColor('#FFFFFF').maxLines(1);
-          }.width('50%').padding({ top: 1, bottom: 1 });
-        }, (item: SubscriptionItem) => `${item.id}_${item.name}`);
-        if (this.items.length > 3) {
-          Row({ space: 3 }) {
-            Text('●').fontSize(9).fontColor('#FFFFFF').opacity(0.6).maxLines(1);
+      Row({ space: 2 }) {
+        ForEach(this.topItems(), (item: SubscriptionItem, index: number) => {
+          Column().layoutWeight(this.topPercent(index)).height(6)
+            .backgroundColor(this.barColor(index)).borderRadius(3);
+        }, (item: SubscriptionItem, index: number) => `bar_${index}_${item.id}`);
+        if (this.hasOthers()) {
+          Column().layoutWeight(this.othersPercent()).height(6)
+            .backgroundColor('#F472B6').borderRadius(3);
+        }
+      }.width('100%').height(6).padding({ left: 0, right: 0 })
+        .backgroundColor('#29FFFFFF').borderRadius(3)
+      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Center }) {
+        ForEach(this.topItems(), (item: SubscriptionItem, index: number) => {
+          Row({ space: 4 }) {
+            Circle().width(6).height(6).fill(this.barColor(index));
+            Text(item.name).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis }).constraintSize({ maxWidth: 96 });
+            Text(`${this.topPercent(index)}%`).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
+          }.margin({ right: 12, top: 1, bottom: 1 });
+        }, (item: SubscriptionItem, index: number) => `lg_${index}_${item.id}`);
+        if (this.hasOthers()) {
+          Row({ space: 4 }) {
+            Circle().width(6).height(6).fill('#F472B6');
             Text('其他').fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
-            Text(`${Math.max(0, 100 - this.roundedPercents().reduce((sum: number, value: number) => sum + value, 0))}%`).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
-          }.width('50%').padding({ top: 1, bottom: 1 });
+            Text(`${this.othersPercent()}%`).fontSize(10).fontColor('#FFFFFF').opacity(0.85).maxLines(1);
+          }.margin({ right: 12, top: 1, bottom: 1 });
         }
       }.width('100%')
       Row({ space: 5 }) {

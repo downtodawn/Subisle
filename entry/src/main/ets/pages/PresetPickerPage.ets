@@ -2,7 +2,7 @@ import { router, LengthMetrics } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { display } from '@kit.ArkUI';
-import { PRESET_APPS, PresetApp } from '../data/Presets';
+import { PRESET_APPS, PresetApp, visiblePresets } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { GlassBackdrop } from '../components/GlassBackdrop';
 import { AppStore } from '../state/AppStore';
@@ -25,7 +25,7 @@ struct PresetPickerPage {
   @Local store: AppStore = AppStore.getInstance();
   /** 点击标签触发的代码滚动锁（350ms 内忽略 onScrollIndex） */
   private isManualClick: boolean = false;
-  private categories: string[] = ['影视', '音乐', 'AI', '云存储', '购物', '社交', '游戏', '学习', '出行'];
+  private categories: string[] = ['影视', '音乐', 'AI', '云存储', '购物', '社交', '游戏', '学习', '出行', '网络服务'];
   private scroller: Scroller = new Scroller();
   private tabScroller: Scroller = new Scroller();
   /** 防止「点标签 → 滚动 → 又回写高亮」的抖动 */
@@ -35,8 +35,8 @@ struct PresetPickerPage {
   }
 
   private countOf(category: string): number {
-    if (category === '全部') return PRESET_APPS.length;
-    return PRESET_APPS.filter((item: PresetApp) => item.category === category).length;
+    if (category === '全部') return visiblePresets().length;
+    return visiblePresets().filter((item: PresetApp) => item.category === category).length;
   }
 
   /** 分区：搜索 → 结果段；否则始终完整展示 9 个分类分组（与标签 1:1 对应） */
@@ -48,10 +48,10 @@ struct PresetPickerPage {
   private listOf(section: string): PresetApp[] {
     const word: string = this.keyword.trim().toLowerCase();
     if (word.length > 0) {
-      return PRESET_APPS.filter((item: PresetApp) =>
+      return visiblePresets().filter((item: PresetApp) =>
         item.name.toLowerCase().includes(word) || item.category.toLowerCase().includes(word));
     }
-    return PRESET_APPS.filter((item: PresetApp) => item.category === section);
+    return visiblePresets().filter((item: PresetApp) => item.category === section);
   }
 
   private sectionTitle(section: string): string {
@@ -95,9 +95,12 @@ struct PresetPickerPage {
     this.isManualClick = true;
     let y: number = 0;
     for (let i = 0; i < index; i++) y += (this.groupHeights[i] > 0 ? this.groupHeights[i] : 240);
+    if (index === this.categories.length - 1) y = 999999;   // 最后一个分类：直接触底，避免高度估算偏差
     try {
       this.scroller.scrollTo({ xOffset: 0, yOffset: y, animation: true });
     } catch (error) { console.error('跳转分组失败:', JSON.stringify(error)); }
+    // 自动滚动期间锁 300ms，之后交还给滚动监听
+    setTimeout(() => { this.isManualClick = false; }, 300);
     // 只有用户再次按下列表才解锁（见 Scroll.onTouch），点击后标签稳稳停住
     this.flashSection = this.categories[index] ?? '';
     setTimeout(() => { this.flashSection = ''; }, 600);
@@ -131,6 +134,11 @@ struct PresetPickerPage {
     let offset: number = 0;
     try { offset = this.scroller.currentOffset().yOffset; } catch (error) { return; }
     const clamped: number = Math.max(0, Math.min(offset, maxScroll));
+    // 触底判定：剩余可滚动距离 <= 16vp，强制高亮最后一个分类（网络服务）
+    if (maxScroll - clamped <= 16) {
+      this.syncActive(this.categories.length - 1);
+      return;
+    }
     const progress: number = clamped / maxScroll;
     const scanY: number = Math.min(total - 1, clamped + progress * viewport);
     let acc: number = 0;
@@ -366,7 +374,7 @@ struct PresetPickerPage {
             }, (section: string) => section)
           }
         }
-        .width('100%').padding({ bottom: 40 })
+        .width('100%').padding({ bottom: 120 })
       }
       .width('100%')
       .layoutWeight(1)

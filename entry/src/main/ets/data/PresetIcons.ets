@@ -76,6 +76,11 @@ ICONS.set('fliggy', $rawfile('presets/fliggy.png'));
 ICONS.set('qunar', $rawfile('presets/qunar.png'));
 ICONS.set('tongcheng', $rawfile('presets/tongcheng.png'));
 ICONS.set('hellobike', $rawfile('presets/hellobike.png'));
+// 网络服务（2026-12-05 新增，本地资源）
+ICONS.set('leishen_accel', $rawfile('presets/leishen_accel.png'));
+ICONS.set('uu_accel', $rawfile('presets/uu_accel.png'));
+ICONS.set('nice_vpn', $rawfile('presets/nice_vpn.png'));
+ICONS.set('mesl_vpn', $rawfile('presets/mesl_vpn.png'));
 
 const FALLBACK: Resource = $rawfile('presets/liuyun_music.png');
 

@@ -3,6 +3,14 @@ export interface PresetApp {
   key: string; name: string; category: string; color: string; short: string;
   cycleUnit?: string; cycleCount?: number;
 }
+/**
+ * 合规代码开关（仅代码层，不在任何 UI 暴露）：
+ * true  = 自用 / GitHub 版，展示全部 4 个「网络服务」预设
+ * false = 应用市场上架版，仅隐藏 Nice / MESL 的新建入口（不影响已录入的历史数据）
+ */
+export const SHOW_EXTRA_PRESETS: boolean = true;
+const MARKET_HIDDEN_KEYS: string[] = ['nice_vpn', 'mesl_vpn'];
+
 export const PRESET_APPS: PresetApp[] = [
   { key: 'google_ai_pro', name: 'Google AI Pro', category: 'AI', color: '#4285F4', short: 'G' },
   { key: 'chatgpt_plus', name: 'ChatGPT Plus', category: 'AI', color: '#10A37F', short: 'C' },
@@ -75,11 +83,22 @@ export const PRESET_APPS: PresetApp[] = [
   { key: 'fliggy', name: '飞猪旅行', category: '出行', color: '#FFC300', short: '飞' },
   { key: 'qunar', name: '去哪儿旅行', category: '出行', color: '#00B4D8', short: '去' },
   { key: 'tongcheng', name: '同程旅行', category: '出行', color: '#00A0E9', short: '同' },
-  { key: 'hellobike', name: '哈啰', category: '出行', color: '#00C389', short: '哈' }
+  { key: 'hellobike', name: '哈啰', category: '出行', color: '#00C389', short: '哈' },
+  // ── 网络服务（2026-12-05 新增）──
+  { key: 'leishen_accel', name: '雷神加速器', category: '网络服务', color: '#111318', short: '雷', cycleUnit: 'MONTH', cycleCount: 1 },
+  { key: 'uu_accel', name: 'UU加速器', category: '网络服务', color: '#1677FF', short: 'UU', cycleUnit: 'MONTH', cycleCount: 1 },
+  { key: 'nice_vpn', name: 'Nice', category: '网络服务', color: '#2B6BFF', short: 'N', cycleUnit: 'MONTH', cycleCount: 1 },
+  { key: 'mesl_vpn', name: 'MESL', category: '网络服务', color: '#111318', short: 'M', cycleUnit: 'MONTH', cycleCount: 1 }
 ];
 export function presetsByCategory(cat: string): PresetApp[] {
   return PRESET_APPS.filter((item: PresetApp) => item.category === cat);
 }
 export function findPreset(key: string): PresetApp | undefined {
   return PRESET_APPS.find((item: PresetApp) => item.key === key);
+}
+
+/** 新建订阅时可选的预设列表：SHOW_EXTRA_PRESETS=false 时隐藏 Nice / MESL。 */
+export function visiblePresets(): PresetApp[] {
+  if (SHOW_EXTRA_PRESETS) return PRESET_APPS;
+  return PRESET_APPS.filter((item: PresetApp) => MARKET_HIDDEN_KEYS.indexOf(item.key) < 0);
 }

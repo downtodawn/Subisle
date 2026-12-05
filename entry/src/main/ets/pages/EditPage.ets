@@ -13,15 +13,16 @@ import { formatAmount } from '../data/Currencies';
 import { promptAction } from '@kit.ArkUI';
 import { BillSyncService } from '../service/BillSyncService';
 import { Scheduler } from '../service/Scheduler';
-import { PRESET_APPS, PresetApp, findPreset } from '../data/Presets';
+import { PRESET_APPS, PresetApp, findPreset, visiblePresets } from '../data/Presets';
 import { hasPresetIcon, presetIcon } from '../data/PresetIcons';
 import { SubIcon } from '../components/SubIcon';
 import { CalendarSyncService } from '../service/CalendarSyncService';
 import { AppStore } from '../state/AppStore';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
+import { ALL_CATEGORIES } from '../data/Categories';
 
-const PRESET_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '出行'];
+const PRESET_CATEGORIES: string[] = ALL_CATEGORIES.filter((category: string) => category !== '其他');
 const PRESET_EMOJIS: string[] = ['🎵','🎬','🎮','📚','☁️','🛒','💬','⚽','🍜','✈️','🏠','💊','📱','💻','🎧','📺','🎨','📷','🔧','🚗','💳','💰','🎁','☕','🍔','🏋️','🎓','📰','🌍','🔒','⚡','💡','🎯','🎭','🎸','🥁','🎹','🎤','📦','🛡️'];
 
 @Entry
@@ -75,10 +76,22 @@ struct EditPage {
   @Local saving: boolean = false;
   /** 用户选的扣款日（epochDay），0 表示未选（用默认推算） */
   @Local nextBillingEpoch: number = 0;
+  @Local dateChangedByUser: boolean = false;
+  @Local originalCycleCount: number = 1;
+  @Local originalCycleUnit: CycleUnit = 'MONTH';
+  @Local originalNextBillingDay: number = 0;
+  @Local originalChargeStartDay: number = 0;
+  @Local originalAnchorDay: number = 0;
   private item: SubscriptionItem = new SubscriptionItem();
   private editId: number = 0;
 
   aboutToAppear(): void {
+    // 状态栏与页面同色（#F5F6F8）
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
+        win.setWindowSystemBarProperties({ statusBarColor: '#F5F6F8', statusBarContentColor: '#000000' });
+      }).catch(() => {});
+    } catch (error) { /* 忽略 */ }
     try { this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE); }
     catch (error) { /* 低版本忽略 */ }
     this.initSafeTop();
@@ -108,6 +121,11 @@ struct EditPage {
     if (preset === undefined) return;
     this.name = preset.name;
     this.category = preset.category;
+    if (preset.cycleUnit === 'DAY' || preset.cycleUnit === 'WEEK' || preset.cycleUnit === 'MONTH' || preset.cycleUnit === 'YEAR') {
+      this.cycleUnit = preset.cycleUnit as CycleUnit;
+    }
+    if (preset.cycleCount !== undefined && preset.cycleCount > 0) this.cycleCountText = `${preset.cycleCount}`;
+    this.currency = 'CNY';
     this.iconColor = preset.color;
     this.presetKey = preset.key;
     if (hasPresetIcon(preset.key)) { this.iconType = 'PRESET'; this.iconValue = preset.key; }
@@ -205,9 +223,14 @@ struct EditPage {
       const found = await SubscriptionDao.get(this.context(), this.editId);
       if (found !== null) {
       this.item = found;
+      this.originalCycleCount = found.cycleCount;
+      this.originalCycleUnit = found.cycleUnit;
+      this.originalNextBillingDay = found.nextBillingDay;
+      this.originalChargeStartDay = found.chargeStartDay;
+      this.originalAnchorDay = found.anchorDay;
       this.name = found.name; this.amountText = Number.isInteger(found.amount) ? `${found.amount}` : found.amount.toFixed(2); this.currency = found.currency; this.iconType = found.iconType;
       this.cycleCountText = `${found.cycleCount}`; this.cycleUnit = found.cycleUnit;
-      this.category = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '出行', '梯子', '其他'].includes(found.category) ? found.category : '其他';
+      this.category = ALL_CATEGORIES.includes(found.category) ? found.category : '其他';
       this.payMethod = found.payMethod === 'BALANCE' ? '余额抵扣'
         : (['微信', '支付宝', '银行卡', 'Google Play', '余额抵扣', '其他'].includes(found.payMethod) ? found.payMethod : '其他');
       this.iconValue = found.iconValue; this.iconColor = `#${(found.color >>> 0).toString(16).slice(2)}`;
@@ -352,20 +375,54 @@ struct EditPage {
     this.item.presetKey = this.presetKey.length > 0 ? this.presetKey : null;
     this.item.currency = this.currency; this.item.cycleCount = count; this.item.cycleUnit = this.cycleUnit;
     // 扣款日就是用户在表单里选的那天（新增默认今天），不随周期自动往后跳
+    const cycleChanged = this.editId > 0 && this.item.kind !== 'INSTALLMENT' &&
+      (count !== this.originalCycleCount || this.cycleUnit !== this.originalCycleUnit);
+    const reanchorForCycleChange = cycleChanged && !this.dateChangedByUser;
+    let startAnchor: LocalDateLite | null = null;
+    if (reanchorForCycleChange) {
+      const todayEpoch = today.toEpochDay();
+      const storedStart = this.originalChargeStartDay;
+      if (this.originalNextBillingDay > 0) {
+        let candidate = LocalDateLite.fromEpochDay(this.originalNextBillingDay);
+        let guard = 0;
+        do {
+          candidate = this.shiftDate(candidate, -this.originalCycleCount, this.originalCycleUnit, this.originalAnchorDay);
+          guard++;
+        } while (candidate.toEpochDay() > todayEpoch && guard < 400);
+        const candidateEpoch = candidate.toEpochDay();
+        if (candidateEpoch > 0) {
+          startAnchor = candidate;
+        } else if (storedStart > 0 && storedStart <= todayEpoch) {
+          startAnchor = LocalDateLite.fromEpochDay(storedStart);
+        } else {
+          startAnchor = today;
+        }
+      } else if (storedStart > 0 && storedStart <= todayEpoch) {
+        startAnchor = LocalDateLite.fromEpochDay(storedStart);
+      } else {
+        startAnchor = today;
+      }
+    }
     const next = this.nextBillingEpoch > 0
       ? LocalDateLite.fromEpochDay(this.nextBillingEpoch)
       : (this.editId > 0 ? LocalDateLite.fromEpochDay(this.item.nextBillingDay) : today);
-    this.item.chargeStartDay = next.toEpochDay();
+    const chargeAnchor = startAnchor === null ? next : startAnchor;
+    this.item.chargeStartDay = chargeAnchor.toEpochDay();
     // 补记过去的日期：账单仍记在那天（日历显示已扣），但「下次扣款」要顺延到今天之后，避免误报已逾期
-    let displayNext = next;
-    if (this.autoRenew) {
+    let displayNext = chargeAnchor;
+    if (reanchorForCycleChange) {
+      let guard = 0;
+      while (displayNext.toEpochDay() <= today.toEpochDay() && guard++ < 400) {
+        displayNext = this.shiftDate(displayNext, count, this.cycleUnit, chargeAnchor.day);
+      }
+    } else if (this.autoRenew) {
       let guard = 0;
       while (displayNext.toEpochDay() <= today.toEpochDay() && guard++ < 400) {
         displayNext = this.shiftDate(displayNext, count, this.cycleUnit);
       }
     }
     this.item.nextBillingDay = displayNext.toEpochDay();
-    this.item.anchorDay = next.day;
+    this.item.anchorDay = chargeAnchor.day;
     this.item.category = this.category;
     // 「余额抵扣」在库里用 BALANCE 表示（Balance.usesBalance 依赖它）
     this.item.payMethod = this.payMethod === '余额抵扣' ? 'BALANCE' : this.payMethod;
@@ -414,11 +471,11 @@ struct EditPage {
     }
   }
 
-  private shiftDate(date: LocalDateLite, count: number, unit: CycleUnit): LocalDateLite {
+  private shiftDate(date: LocalDateLite, count: number, unit: CycleUnit, anchorDay: number = date.day): LocalDateLite {
     if (unit === 'DAY') return date.plusDays(count);
     if (unit === 'WEEK') return date.plusDays(count * 7);
-    if (unit === 'MONTH') return date.plusMonthsWithAnchor(count, date.day);
-    return new LocalDateLite(date.year + count, date.month, Math.min(date.day, LocalDateLite.daysInMonth(date.year + count, date.month)));
+    if (unit === 'MONTH') return date.plusMonthsWithAnchor(count, anchorDay);
+    return new LocalDateLite(date.year + count, date.month, Math.min(anchorDay, LocalDateLite.daysInMonth(date.year + count, date.month)));
   }
 
   /** P1-2：从相册选图并复制进 App 沙箱（相册 URI 可能过期，必须落成本地文件） */
@@ -450,8 +507,20 @@ struct EditPage {
     }
   }
 
+  aboutToDisappear(): void {
+    try {
+      window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
+        win.setWindowSystemBarProperties({ statusBarColor: '#EBE1FA', statusBarContentColor: '#000000' });
+      }).catch(() => {});
+    } catch (error) { /* 忽略 */ }
+  }
+
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
+    // 页面底色延伸到状态栏，避免顶部出现异色条
+    Row().width('100%').height('100%').backgroundColor($r('app.color.bg_page'))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      .hitTestBehavior(HitTestMode.None)
     Column({ space: 10 }) {
       Row() {
         Text('取消').fontSize(15).fontColor($r('app.color.accent')).maxLines(1).onClick(() => router.back())
@@ -535,9 +604,21 @@ struct EditPage {
               TextInput({ text: this.cycleCountText, placeholder: '1' }).type(InputType.Number).fontColor($r('app.color.text_primary')).backgroundColor($r('app.color.bg_card')).width(72).onChange((value: string) => { this.cycleCountText = value; })
               ForEach(['DAY','WEEK','MONTH','YEAR'], (u: string) => { Text(u === 'DAY' ? '天' : (u === 'WEEK' ? '周' : (u === 'MONTH' ? '月' : '年'))).fontSize(13).fontColor(this.cycleUnit === u ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.cycleUnit === u ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6 }).maxLines(1).onClick(() => { this.cycleUnit = u as CycleUnit; }); }, (u: string) => u)
             }.width('100%').justifyContent(FlexAlign.Start)
+            Row({ space: 8 }) {
+              Text('季付').fontSize(13)
+                .fontColor(this.cycleUnit === 'MONTH' && this.cycleCountText === '3' ? $r('app.color.bg_card') : $r('app.color.text_primary'))
+                .backgroundColor(this.cycleUnit === 'MONTH' && this.cycleCountText === '3' ? $r('app.color.accent') : $r('app.color.bg_card'))
+                .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).maxLines(1)
+                .onClick(() => { this.cycleUnit = 'MONTH'; this.cycleCountText = '3'; })
+              Text('半年付').fontSize(13)
+                .fontColor(this.cycleUnit === 'MONTH' && this.cycleCountText === '6' ? $r('app.color.bg_card') : $r('app.color.text_primary'))
+                .backgroundColor(this.cycleUnit === 'MONTH' && this.cycleCountText === '6' ? $r('app.color.accent') : $r('app.color.bg_card'))
+                .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).maxLines(1)
+                .onClick(() => { this.cycleUnit = 'MONTH'; this.cycleCountText = '6'; })
+            }.width('100%').margin({ top: 8 }).justifyContent(FlexAlign.Start)
             this.sectionTitle('分类')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Start }) {
-              ForEach(['AI','音乐','影视','云存储','购物','社交','游戏','学习','出行','梯子','其他'], (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
+              ForEach(ALL_CATEGORIES, (c: string) => { Text(c).fontSize(13).fontColor(this.category === c ? $r('app.color.bg_card') : $r('app.color.text_primary')).backgroundColor(this.category === c ? $r('app.color.accent') : $r('app.color.bg_card')).borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 }).margin({ right: 6, bottom: 6 }).maxLines(1).onClick(() => { this.category = c; }); }, (c: string) => c)
             }.width('100%')
             this.sectionTitle('付款方式')
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
@@ -610,7 +691,7 @@ struct EditPage {
                 Column() {
                   // 用 Flex 换行做 4 列等宽（Grid 在分类筛选后条目少时会被拉伸、图标散落到最下面）
                   Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-                    ForEach(PRESET_APPS.filter((preset: PresetApp) => {
+                    ForEach(visiblePresets().filter((preset: PresetApp) => {
                       const hitCategory: boolean = this.presetCategory === '全部' || preset.category === this.presetCategory;
                       const keyword: string = this.iconSearch.trim().toLowerCase();
                       const hitKeyword: boolean = keyword.length === 0 || preset.name.toLowerCase().includes(keyword) || preset.category.toLowerCase().includes(keyword);
@@ -619,7 +700,7 @@ struct EditPage {
                       this.presetTile(preset)
                     }, (preset: PresetApp) => preset.key)
                   }.width('100%')
-                if (this.iconSearch.trim().length > 0 && PRESET_APPS.filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
+                if (this.iconSearch.trim().length > 0 && visiblePresets().filter((p: PresetApp) => p.name.toLowerCase().includes(this.iconSearch.trim().toLowerCase()) || p.category.toLowerCase().includes(this.iconSearch.trim().toLowerCase())).length === 0) {
                   Text(`+ 自定义“${this.iconSearch.trim()}”`).fontColor($r('app.color.accent')).padding(14).width('100%').backgroundColor($r('app.color.bg_page')).borderRadius(10).onClick(() => { this.name = this.iconSearch.trim(); this.presetKey = ''; this.iconValue = this.name.substring(0, 1).toUpperCase(); this.iconType = 'TEXT'; this.iconPickerOpen = false; })
                 }
                 }.width('100%')
@@ -701,6 +782,7 @@ struct EditPage {
               .backgroundColor($r('app.color.accent'))
               .onClick(() => {
                 this.nextBillingEpoch = this.dateDraft;
+                this.dateChangedByUser = true;
                 this.datePickerOpen = false;
               })
           }.width('100%')

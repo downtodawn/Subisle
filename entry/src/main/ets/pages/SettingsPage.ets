@@ -168,6 +168,17 @@ export struct SettingsPage {
     if (this.manager !== null) {
       await this.manager.setTheme(value as ThemeMode);
     }
+    // 同步状态栏配色
+    const darkNow: boolean = value === 'DARK';
+    try {
+      const win = await window.getLastWindow(this.context());
+      await win.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        statusBarContentColor: darkNow ? '#FFFFFF' : '#000000',
+        navigationBarColor: '#00000000',
+        navigationBarContentColor: darkNow ? '#FFFFFF' : '#000000'
+      });
+    } catch (error) { /* 忽略 */ }
     const appCtx = this.context().getApplicationContext();
     if (value === 'LIGHT') {
       appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
@@ -268,12 +279,8 @@ export struct SettingsPage {
       // 状态栏遮罩（同底色+光晕，无断层）
       Row()
     .width('100%').height(this.safeTop > 0 ? this.safeTop : 44)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_THIN, {
-      colorMode: ThemeColorMode.SYSTEM,
-      adaptiveColor: AdaptiveColor.DEFAULT,
-      scale: 1.0
-    })
-    .backgroundColor($r('app.color.status_blur_tint'))
+    
+    .backgroundColor(Color.Transparent)
     .position({ x: 0, y: 0 })
     .zIndex(30)
     .hitTestBehavior(HitTestMode.None)

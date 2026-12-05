@@ -47,9 +47,41 @@ export default class EntryAbility extends UIAbility {
     }
   }
 
+  /** 窗口级沉浸式：全屏 + 纯透明系统栏 + 实测安全区高度写入 AppStorage */
+  private async applyStatusBarStyle(win: window.Window): Promise<void> {
+    try {
+      await win.setWindowLayoutFullScreen(true);
+      const manager = await SettingsManager.create(this.context);
+      const settings = await manager.get();
+      const dark: boolean = settings.theme === 'DARK';
+      await win.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        navigationBarColor: '#00000000',
+        statusBarContentColor: dark ? '#FFFFFF' : '#18181B',
+        navigationBarContentColor: dark ? '#FFFFFF' : '#18181B'
+      });
+      // 安全区高度（vp）供页面内容避让；背景不参与
+      const sys = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      const nav = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      AppStorage.setOrCreate<number>('topSafeHeight', sys.topRect.height);
+      AppStorage.setOrCreate<number>('bottomSafeHeight', nav.bottomRect.height);
+      win.on('avoidAreaChange', (data: window.AvoidAreaOptions) => {
+        if (data.type === window.AvoidAreaType.TYPE_SYSTEM) {
+          AppStorage.setOrCreate<number>('topSafeHeight', data.area.topRect.height);
+        } else if (data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+          AppStorage.setOrCreate<number>('bottomSafeHeight', data.area.bottomRect.height);
+        }
+      });
+    } catch (error) {
+      hilog.error(DOMAIN, 'Subnook', '沉浸式设置失败');
+    }
+  }
+
   onWindowStageCreate(windowStage: window.WindowStage): void {
     // 全屏布局（沉浸式状态栏）
-    windowStage.getMainWindowSync().setWindowLayoutFullScreen(true);
+    const mainWindow = windowStage.getMainWindowSync();
+    mainWindow.setWindowLayoutFullScreen(true);
+    this.applyStatusBarStyle(mainWindow);
     // 输出日志
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
 

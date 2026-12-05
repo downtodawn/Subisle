@@ -4,6 +4,7 @@ import { picker } from '@kit.CoreFileKit';
 import { DatabaseHelper } from './DatabaseHelper';
 import { SubscriptionDao, SubscriptionItem } from './dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
+import { ALL_CATEGORIES } from './Categories';
 
 export class BackupPayload {
   version: number = 1;
@@ -13,7 +14,7 @@ export class BackupPayload {
 
 /** 将订阅数据导出为 JSON 文件，并支持从备份覆盖订阅列表。 */
 export class BackupManager {
-  private static readonly VALID_CATEGORIES: string[] = ['AI', '音乐', '影视', '云存储', '购物', '社交', '游戏', '学习', '出行', '梯子', '其他'];
+  private static readonly VALID_CATEGORIES: string[] = ALL_CATEGORIES;
   private static readonly VALID_PAY_METHODS: string[] = ['微信', '支付宝', '银行卡', 'Google Play', '余额抵扣', 'BALANCE', '其他'];
   static async export(context: common.UIAbilityContext): Promise<string> {
     const payload = new BackupPayload();
