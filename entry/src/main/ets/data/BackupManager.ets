@@ -1,6 +1,5 @@
 import { common } from '@kit.AbilityKit';
-import fs from '@ohos.file.fs';
-import { picker } from '@kit.CoreFileKit';
+import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { DatabaseHelper } from './DatabaseHelper';
 import { SubscriptionDao, SubscriptionItem } from './dao/SubscriptionDao';
 import { LocalDateLite } from '../utils/LocalDateLite';
@@ -90,8 +89,12 @@ export class BackupManager {
     const documentPicker = new picker.DocumentViewPicker(context);
     const uris = await documentPicker.save({ newFileNames: [`subnook-backup-${BackupManager.stamp()}.json`] });
     if (uris.length === 0) return '';
-    const file = fs.openSync(uris[0], fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
-    try { fs.writeSync(file.fd, body); } finally { fs.closeSync(file); }
+    const file: fs.File = await fs.open(uris[0], fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    try {
+      await fs.write(file.fd, body);
+    } finally {
+      await fs.close(file);
+    }
     return uris[0];
   }
 

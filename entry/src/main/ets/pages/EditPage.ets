@@ -41,6 +41,7 @@ struct EditPage {
   @Local syncToCalendar: boolean = false;
   @Local note: string = '';
   @Local iconPickerOpen: boolean = false;
+  @Local pickingImage: boolean = false;
   /** 自绘日期弹窗：40% 黑蒙层 + 系统 DatePicker 滚轮 */
   @Local datePickerOpen: boolean = false;
   @Local dateDraft: number = 0;
@@ -480,6 +481,8 @@ struct EditPage {
 
   /** P1-2：从相册选图并复制进 App 沙箱（相册 URI 可能过期，必须落成本地文件） */
   private async pickImageFromAlbum(): Promise<void> {
+    if (this.pickingImage) return;
+    this.pickingImage = true;
     try {
       const picker = new photoAccessHelper.PhotoViewPicker();
       const options = new photoAccessHelper.PhotoSelectOptions();
@@ -490,13 +493,19 @@ struct EditPage {
       const uri: string = result.photoUris[0];
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const dir: string = `${context.filesDir}/icons`;
-      if (!fs.accessSync(dir)) fs.mkdirSync(dir);
+      if (!(await fs.access(dir))) await fs.mkdir(dir);
       const dest: string = `${dir}/icon_${Date.now()}.jpg`;
-      const srcFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-      const destFile = fs.openSync(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
-      fs.copyFileSync(srcFile.fd, destFile.fd);
-      fs.closeSync(srcFile);
-      fs.closeSync(destFile);
+      const srcFile: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY);
+      try {
+        const destFile: fs.File = await fs.open(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
+        try {
+          await fs.copyFile(srcFile.fd, destFile.fd);
+        } finally {
+          await fs.close(destFile);
+        }
+      } finally {
+        await fs.close(srcFile);
+      }
       // ArkUI 的 Image 加载沙箱文件需要 file:// 前缀（纯绝对路径在部分版本上会显示空白）
       this.iconValue = 'file://' + dest;
       this.iconType = 'IMAGE';
@@ -504,6 +513,8 @@ struct EditPage {
       this.iconPickerOpen = false;
     } catch (error) {
       console.error('相册选图失败:', JSON.stringify(error));
+    } finally {
+      this.pickingImage = false;
     }
   }
 
@@ -744,6 +755,7 @@ struct EditPage {
               }.width('100%').alignItems(HorizontalAlign.Center).padding({ top: 20 })
             }
           }.width('100%').height('88%').padding(18).borderRadius(20)
+            .enabled(!this.pickingImage)
             .backgroundColor($r('app.color.card_solid'))
             .clip(true)
             .border({ width: 0.8, color: $r('app.color.glass_stroke') })
