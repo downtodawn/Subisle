@@ -313,7 +313,8 @@ struct PresetPickerPage {
 
       // 搜索框
       Row({ space: 8 }) {
-        Text('🔍').fontSize(14).maxLines(1).opacity(0.6)
+        SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(14)
+          .fontColor([$r('app.color.text_secondary')]).accessibilityLevel('no')
         TextInput({ text: this.keyword, placeholder: '搜索 Netflix、爱奇艺、夸克…' })
           .fontColor($r('app.color.text_primary'))
           .placeholderColor($r('app.color.text_secondary'))
