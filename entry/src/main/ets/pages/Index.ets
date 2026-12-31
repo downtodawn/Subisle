@@ -363,7 +363,11 @@ struct Index {
               .backgroundColor($r('app.color.accent')).borderRadius(18)
               .padding({ left: 15, right: 15, top: 8, bottom: 8 });
             if (this.categoryFilter !== '') {
-              Text(`✕ 分类:${this.categoryFilter}`).fontSize(12).fontColor('#FFFFFF').backgroundColor('#0F9D8A')
+              Text() {
+                SymbolSpan($r('sys.symbol.xmark')).fontSize(12).fontColor([$r('app.color.text_on_accent')])
+                Span(` 分类:${this.categoryFilter}`)
+              }.fontSize(12).fontColor($r('app.color.text_on_accent')).backgroundColor('#0F9D8A')
+                .accessibilityText(`清除分类筛选，${this.categoryFilter}`)
                 .borderRadius(18).padding({ left: 12, right: 12, top: 8, bottom: 8 })
                 .onClick(() => { this.categoryFilter = ''; });
             }

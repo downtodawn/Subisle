@@ -370,7 +370,8 @@ export struct SettingsPage {
         Divider().color($r('app.color.bg_page'))
         // 最近删除（垃圾桶）
         Row({ space: 10 }) {
-          Text('🗑').fontSize(18).maxLines(1)
+          SymbolGlyph($r('sys.symbol.trash')).fontSize(18)
+            .fontColor([$r('app.color.text_primary')]).accessibilityLevel('no')
           Column({ space: 2 }) {
             Text('最近删除').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary')).maxLines(1)
             Text(this.trashCount > 0 ? `回收站里有 ${this.trashCount} 个订单，30 天后自动清除` : '回收站为空')
